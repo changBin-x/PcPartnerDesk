@@ -207,3 +207,59 @@ def test_windows_et_portal(monkeypatch, status):
     assert conn.request.call_args.args == ("POST", "/connect")
     assert parse_qs(conn.request.call_args.kwargs["body"].decode())["psk"] == [BASE["psk"]]
     assert conn.request.call_args.kwargs["headers"]["X-Requested-With"] == "fetch"
+
+
+@pytest.mark.parametrize(
+    "case", ["ok", "rejected", "unexpected_body", "wrong_ap", "restore", "no_wifi"]
+)
+def test_linux_et_portal(monkeypatch, case):
+    """ET700 开放热点必须核对当前连接，成功和失败时都要恢复原网络。"""
+    _addresses(monkeypatch)
+    monkeypatch.setattr(wifi, "_WINDOWS", False)
+    calls = []
+
+    def run(*args, data=None):
+        calls.append(args)
+        assert data is None
+        if "SSID,SECURITY" in args:
+            return f"{wifi._ET}:--"
+        if "status" in args:
+            return "" if case == "no_wifi" else "wlan0:wifi:connected:previous-uuid"
+        if "ACTIVE,SSID" in args:
+            return "yes:other" if case == "wrong_ap" else f"yes:{wifi._ET}"
+        if "uuid" in args and case == "restore":
+            raise OSError
+        return ""
+
+    monkeypatch.setattr(wifi, "_run", run)
+    http = MagicMock()
+    conn = http.return_value
+    response = conn.getresponse.return_value
+    response.status = 400 if case == "rejected" else 200
+    response.read.return_value = b"not OK" if case == "unexpected_body" else b"OK"
+    monkeypatch.setattr(wifi.http.client, "HTTPConnection", http)
+    req = dict(BASE, method="et_ap", ap=wifi._ET)
+    if case == "ok":
+        assert "试连" in wifi.provision(req)
+    else:
+        with pytest.raises(ValueError) as error:
+            wifi.provision(req)
+        assert BASE["psk"] not in str(error.value)
+        if case == "restore":
+            assert "恢复" in str(error.value)
+
+    assert all(BASE["psk"] not in repr(args) for args in calls)
+    if case == "no_wifi":
+        assert all("connection" not in args for args in calls)
+    else:
+        assert any("delete" in args for args in calls)
+        assert "previous-uuid" in calls[-1]
+    if case in ("wrong_ap", "no_wifi"):
+        http.assert_not_called()
+    else:
+        assert http.call_args.kwargs["source_address"] == ("192.168.4.42", 0)
+        assert conn.request.call_args.args == ("POST", "/connect")
+        options = conn.request.call_args.kwargs
+        assert options["headers"]["X-Requested-With"] == "fetch"
+        assert parse_qs(options["body"].decode()) == {k: [BASE[k]] for k in ("ssid", "psk")}
+        conn.close.assert_called_once()
