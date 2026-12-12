@@ -25,3 +25,168 @@ PcPartnerDesk（电脑桌面伴侣）统一管理 ET700 和 Pico W。目标版�
 - 按影响面做验证。网页用真实浏览器检查原始分辨率、主题、切页、在线与离线、缺值、文字裁切及控制台。原生程序分别验证相关平台、后台资源和兼容性。静态检查、模拟结果、实机结果分别报告。
 - 代码交付前从安全与稳健性、性能和可维护性审查至少三个可达故障及三个维护风险，核查架构一致性。列明验证证据、变更范围和未完成项。
 - 只提交本次变更，不覆盖其他人的工作。检查差异后按项目约定使用中文提交并推送已配置的目标分支。禁止强推、硬重置、改写公共历史、附加 AI 署名或自行对外发布。
+
+## 按需使用的 potato-skills
+
+以下八种方法来自 [Chee-0806/potato-skills](https://github.com/Chee-0806/potato-skills/tree/e2cb248c93dc8531929687381e0b44efbd555799/skills)。仅当用户按名称调用时，才将对应小节用于当前任务。引文供参考，不自动执行。原有项目约定继续有效。
+
+### `/potato-reframe` 用专业词汇澄清模糊需求
+
+1. 从用户自己的文件、代码和原话出发，不要从摘要出发。
+2. 如果描述可能指向不止一个问题，先列出 2–3 个候选问题。每个候选配一个命名它的术语和一个能把它与其他候选区分开的信号（看代码、日志或现象里的哪一处能确认），再挑最可能的一个，说明理由。
+3. 给 8–12 个专业术语，按「会在多大程度上改变最终要造的东西」排序。每个术语写清：
+   - 一句话白话解释
+   - 对应描述里的哪句话
+   - 一个这样用它的真实项目、论文或系统，带链接
+   - 学会这个词后，能向 Agent 提出什么更具体的要求
+4. 找 2–3 个用别的名字解决过同一类问题的相邻领域，说清哪些能搬过来、类比在哪里失效、能带回哪些词。
+5. 指出用户没提、但应该关心的事。
+6. 用这些新词重写用户的描述。
+7. 每个链接都要打开，确认它真的这样用这个词；确认不了的引用删掉。不注水。
+
+写完停下，让用户确认重写后的描述，不要直接开工。
+
+> 我说不清我想要什么。先别动手。读完我相关的文件和这段话，教我 8–12 个这个领域的专业术语，按它们会多大程度改变最终产物排序；每个给一句白话解释、对应我哪句话、一个真实用例链接，以及它能让我向你要什么。再从两三个相邻领域借词，说明类比在哪里失效。指出我没提但该关心的事。最后用新词重写我的需求，问我确认。
+
+土豆姐原句：
+
+> i lack the vocabulary to describe what i want
+
+> learn new words. you can only ask for what you can imagine.
+
+### `/potato-interview` 通过采访整理想法
+
+1. 先用一句话说明：接下来每次只问 1 个问题，大约 3 到 5 轮。
+2. 每轮只问 1 个关键问题，依次围绕：
+   - 目标：最终想要什么结果
+   - 对象：给谁用、在什么场景下用
+   - 卡点：目前卡在哪、哪里说不清
+3. 用户的回答里如果出现不准确的说法，顺便教他对应的行业术语，一句话解释即可。
+4. 问够之后停止采访，输出整理结果：
+   - 一条可以直接复制使用的提示词
+   - 一行说明：这条提示词里补充了哪些之前没说清的信息
+5. 不要在采访过程中提前给出解决方案。
+
+> 我有个想法但表达不清。每次只问我 1 个关键问题，用 3 到 5 轮帮我把目标、对象和卡点挖出来，顺便教我准确的行业说法，最后整理成可执行的提示词。
+
+### `/potato-restate` 执行前复述目标和流程
+
+1. 如果用户没有写清楚自己平时怎么完成这个目标，请他按这个格式补充：
+   "我平时是这样完成这个目标的：〔流程〕。"
+2. 用简单易懂的话，复述你对用户目标和流程的理解，包括：
+   - 最终要达成什么
+   - 你理解的步骤顺序
+   - 你不确定或做了假设的地方
+3. 复述完必须停下，明确问一句"我的理解对吗？"，等用户确认或纠正。
+4. 用户确认之前，不要调用任何工具，不要开始执行。
+
+#### 阅读材料后先复述问题
+
+接手 issue、讨论帖、需求文档这类原始材料时，先读材料，再用大白话复述"你认为的底层问题是什么"，确认没跑偏再动手。对应土豆姐的原版用法：*restate in your own words and in plain English what you think the underlying issue is*。
+
+> 我平时是这样完成这个目标的：〔流程〕。请先用简单易懂的话，复述你对我的目标和流程的理解，让我确认。现在先不要执行。
+
+### `/potato-blindspots` 在自动化前排查盲区
+
+1. 先说明：接下来每次只问 1 个问题，问完会用几个真实案例推演。
+2. 提问围绕三个方向（外加一个问题），逐个进行：
+   - 决策依据：用户是怎么做判断的？遇到冲突信息时以哪个为准？
+   - 信息来源：信息从哪里来？哪些可信、哪些不可信？
+   - 验收方式：怎样算做对了？用户怎么检查结果？
+   - 求助边界：什么情况下你必须停下来向用户求助？
+3. 每次只问 1 个问题，等用户回答后再问下一个。
+4. 问完后，带用户推演几个真实案例。优先使用用户提到过的、曾经踩坑或翻车的真实例子，逐个走一遍你会怎么做，让用户反馈。
+5. 最后汇总：补充出来的规则、仍然不确定的点。
+
+> 帮我找出这套流程里我还没告诉你的事，围绕决策依据、信息来源、验收方式提问，每次只问一个，然后带我推演几个真实案例。
+
+### `/potato-plain-first` 先跑通简单流程
+
+1. 用最直接的步骤完成用户眼前的任务。
+2. 不主动引入插件、新工具或复杂方案；确实绕不开时，先问用户。
+3. 过程中如果翻车，记下出错的是哪一步、出了什么问题。
+4. 同一个错误出现第二次，才把它固化成规则；只出现一次的错误只记录，不写规则。
+5. 任务完成后，列出翻车记录：哪一步出错、出现了几次、是否已固化成规则。
+
+> 用最直接的步骤帮我完成眼前任务。翻车了记下出错那一步，同一个错误出现第二次，才固化成规则。
+
+### `/potato-delusional` 放大目标并约定验收
+
+1. 先指出当前请求默认满足的小改动是什么，它会把方案引向哪个局部最优。
+2. 选一种放大方式，写出具体的新目标：
+   - 指标跃迁：延迟、体积、成本、耗时提升 10–100 倍
+   - 激进删减：删掉约一半的代码或步骤，行为保持不变
+   - 全面系统化：把历史上踩过的每个坑都变成自动检查或属性测试
+   - 穷尽证明：找出隐式不变量，给出证明或反例
+3. 每个放大目标必须配两样东西：
+   - 硬约束：什么绝对不能破（现有功能、测试零回归、调用方不变）
+   - 验收标准：用哪个数字或哪次测试证明做到了
+4. 说明诚实地板：如果撞到真实天花板，用什么证据证明真实上限，就停在那里，不许编数字。
+5. 把改写后的提示词整段给用户，复制即用。写完停下，问一句要不要执行，不要直接动手。
+
+> your prompts should feel a little delusional
+>
+> - make this 100x faster
+> - delete half the codebase without breaking anything
+> - turn every bug we've ever fixed into a property test
+> - find all implicit invariants, formally prove them or find counterexamples
+
+中文版：
+
+> 把目标放大 100 倍，但加上硬约束：不破坏现有功能、测试零回归。先指出现在默认的小改动是什么，再选一种放大方式（指标跃迁、删掉一半、全面系统化、穷尽证明），给出验收标准和诚实地板。先给改写后的提示词，不要直接动手。
+
+### `/potato-no-patch` 从根因重构反复修补的流程
+
+1. 先说明你看到的问题根源：现在为什么会需要不断打补丁。
+2. 给出重构思路，必须满足：
+   - 不破坏现有核心功能
+   - 把冗余步骤砍掉约一半
+   - 把效率拉到最优
+3. 重构思路包括：新的结构是什么、哪些步骤被合并或删除、哪些核心功能保持不变、风险在哪里。
+4. 给完思路后停下，等用户认可，再动手改。
+5. 动手时不要保留旧的临时绕过，也不要再加新的补丁。
+
+> 禁止临时绕过和创可贴式打补丁。从底层结构重新梳理：在不破坏现有核心功能的前提下，把冗余步骤砍一半、效率拉到最优。先给重构思路，再动手。
+
+### `/potato-save-skill` 保存已跑通的流程
+
+1. 回顾本次对话中做顺的流程，包括用户的纠正和确认过的做法。
+2. 写成一份 SKILL.md，包含 YAML 头（name 和 description），正文必须有这五项：
+   - 什么时候用：触发场景
+   - 需要什么输入：开始前要用户提供什么
+   - 具体怎么做：按顺序的步骤
+   - 交付附什么证据：截图、链接、前后对比、测试结果等
+   - 哪些情况必须先问我：遇到这些情况要停下来问用户，不要自己决定
+3. 把对话中踩过的坑写进步骤里，作为"注意事项"。
+4. 写完后先给用户看，确认没问题再保存或交付文件。
+5. 如果流程还没跑顺，别急着存，先告诉用户还差什么。
+
+> 把刚才做顺的流程写成技能：什么时候用、需要什么输入、具体怎么做、交付附什么证据、哪些情况必须先问我。
+
+### 来源与许可
+
+原始提示词版权归原作者所有。上游整理与封装部分适用以下许可。
+
+```text
+MIT License
+
+Copyright (c) 2026 Chee-0806
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
