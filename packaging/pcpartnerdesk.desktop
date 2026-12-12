@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=电脑桌面伴侣
+GenericName=Desktop device companion
+GenericName[zh_CN]=桌面终端管理
+Comment=Manage ET700 and Pico W displays
+Comment[zh_CN]=管理 ET700 和 Pico W 的连接、屏幕主题和主机监控
+Exec=pcpartnerdesk
+TryExec=pcpartnerdesk
+Icon=pcpartnerdesk
+Terminal=false
+Categories=Utility;
+StartupNotify=true

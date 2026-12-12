@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcpartnerdesk"
+version = "2.0.0.dev1"
+description = "电脑桌面伴侣 · ET700 和 Pico W"
+requires-python = ">=3.10"
+dependencies = ["psutil>=5.9", "pyserial>=3.5", "cryptography>=41"]
+
+[project.optional-dependencies]
+desktop = ["PySide6-Essentials>=6.7,<7"]
+test = ["pytest>=8"]
+
+[project.scripts]
+pcpartnerdesk = "pcpartnerdesk.__main__:main"
+
+[project.gui-scripts]
+PcPartner = "pcpartnerdesk.__main__:main"
+
+[tool.setuptools]
+packages = ["pcpartnerdesk"]
+
+[tool.setuptools.package-data]
+pcpartnerdesk = ["ui/*.qml", "ui/*.svg", "ui/*.js", "ui/*.png", "ui/*.gz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 96
