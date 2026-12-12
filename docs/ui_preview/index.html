@@ -417,7 +417,7 @@ function climate(stamp){
   });
   return {pending,hours,days,now:pending?'--℃':temp(freezing?-12:20),
     range:`↑ ${days[5].high}   ↓ ${days[5].low}`,
-    humidity:pending?'湿度 --':'湿度 52%',wind:pending?'风力 --':'东北风 2 级'};
+    humidity:pending?'湿度 --':'湿度 52%',wind:pending?'风力 --':'东北风2级'};
 }
 function moon(t,x,y,size){
   const dark=t.bg==='#000000',lit=dark?'#ffe3a1':'#ffe5a3',sky=dark?'#353743':'#565266';
@@ -427,14 +427,52 @@ function moon(t,x,y,size){
     <path d="M29 7 A23 23 0 0 1 29 53 A13 23 0 0 0 29 7" fill="${lit}"/>
     ${star(51,9,5)}${star(7,50,4)}</g>`;
 }
+// 同一份预览月数据供主页、周历和月历使用。公历月首及农历初一显示月份。
+const previewDay=12;
+const lunarDates=[
+  ...'廿三 廿四 廿五 廿六 廿七 廿八 廿九 三十'.split(' ').map(day=>'十月'+day),
+  ...'初一 初二 初三 初四 初五 初六 初七 初八 初九 初十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十 廿一 廿二 廿三'.split(' ').map(day=>'十一月'+day)
+];
+// 按预览日选取本地诗句，刷新页面或切换主题时保持一致。
+const poems=[
+  ['采菊东篱下，悠然见南山。','晋 · 陶渊明'],
+  ['白日依山尽，黄河入海流。','唐 · 王之涣'],
+  ['行到水穷处，坐看云起时。','唐 · 王维'],
+  ['海上生明月，天涯共此时。','唐 · 张九龄'],
+  ['山随平野尽，江入大荒流。','唐 · 李白'],
+  ['随风潜入夜，润物细无声。','唐 · 杜甫'],
+  ['欲穷千里目，更上一层楼。','唐 · 王之涣']
+];
+const poemForDay=day=>poems[Math.floor(Date.UTC(2026,11,day)/86400000)%poems.length];
+const [quote,poet]=poemForDay(previewDay);
+function monthView(t){
+  const {ink,muted,colors,card,bg,line,r}=t;
+  const [accent,weekend]=colors;
+  const firstColumn=(new Date(Date.UTC(2026,11,1)).getUTCDay()+6)%7;
+  const center=column=>79+107*column;
+  let out=box(20,104,760,356,r,card,t===themes.A?'none':line);
+  for(let i=0;i<7;i++)out+=mid(center(i),134,16,'周'+'一二三四五六日'[i],i>4?weekend:muted,550);
+  out+=path('M40 149H760',line,1);
+  lunarDates.forEach((full,i)=>{
+    const day=i+1,slot=i+firstColumn,current=day===previewDay;
+    const x=center(slot%7),y=179+59*Math.floor(slot/7);
+    const newMonth=full.endsWith('初一');
+    const caption=i===0||newMonth?full:full.slice(-2);
+    out+=`<g data-date="${day}"${current?' aria-current="date"':''}><title>12月${day}日 · 农历${full}</title>`;
+    if(current)out+=box(x-45,y-23,90,52,Math.min(14,r),accent);
+    out+=mid(x,y,21,day,current?bg:ink,current?650:500);
+    out+=mid(x,y+22,15,caption,current?bg:newMonth?accent:muted,current||newMonth?600:450)+'</g>';
+  });
+  return out;
+}
 // 预览日为 2026-12-12。字段与吉凶顺序取自 UsefulPanel 的 calendar_get_day_info。
 const almanac={
-  year:'丙午',date:'十一月初四',month:'庚子',day:'庚申',nayin:'石榴木',
+  year:'丙午',zodiac:'马',date:lunarDates[previewDay-1],month:'庚子',day:'庚申',nayin:'石榴木',
   yi:'解除　扫舍　馀事勿取',ji:'诸事不宜',chongsha:'冲虎（甲寅）煞南',
   pengzu:'庚不经络织机虚张　申不安床鬼祟入房',luck:'110011010010'
 };
 const branches='子丑寅卯辰巳午未申酉戌亥';
-const lunarDate=`农历 ${almanac.year}年 ${almanac.date}`;
+const lunarDate=`农历${almanac.year}（${almanac.zodiac}）年 ${almanac.date}`;
 // 同 ET700 的 HourToShichen，23 点和次日 0 点同属子时。
 const periodIndex=hour=>Math.floor((hour+1)/2)%12;
 const periodName=index=>branches[index]+'时';
@@ -453,7 +491,7 @@ function almanacView(t,meteo,period){
 
   // 左侧保留大字号日期和当前时辰。倒计时下方紧接当日气象。
   let out=rect(20,48,278,315,alt)+mid(159,91,20,'2026 年 12 月　星期六',ink,530);
-  out+=txt(159,201,110,'12',accent,600,'middle','class="num"')+mid(159,248,19,lunarDate,ink,520);
+  out+=txt(159,201,110,'12',accent,600,'middle','class="num"')+mid(159,248,17,lunarDate,ink,520);
   out+=path('M42 271H276',line,1)+`<g data-block="period">`+
     txt(44,327,31,periodName(period),accent,620)+txt(272,307,15,'当前时辰',muted,500,'end')+
     txt(272,335,18,periodRange(period),ink,520,'end')+'</g>';
@@ -535,20 +573,14 @@ function renderScreen(dev,key,page,stage=1){
       const heading={month:'月历',week:'本周历 · 宁波'};
       out+=txt(777,84,19,heading[page],c1,540,'end');
       if(page==='month'){
-        out+=panel(20,108,760,348);
-        for(let i=0;i<7;i++)out+=mid(79+107*i,144,16,'一二三四五六日'[i],muted);
-        for(let n=1;n<=31;n++){
-          const x=79+107*(n%7),y=194+Math.floor(n/7)*55;
-          if(n===12)out+=circle(x,y-7,22,c1);
-          out+=mid(x,y,21,n,n===12?bg:ink,n===12?700:400);
-        }
+        out+=monthView(t);
       }else if(page==='week'){
         meteo.days.forEach(({sky,high,low},i)=>{
           const x=20+110*i,cx=x+50,today=i===5;
           out+=`<g data-day="${i}">`+panel(x,110,100,344,today?alt:card);
           out+=mid(cx,148,17,'周'+'一二三四五六日'[i],today?c1:muted,550);
           if(today)out+=circle(cx,191,29,c1);
-          out+=mid(cx,203,34,i+7,today?bg:ink,560)+mid(cx,244,16,['廿九','三十','初一','初二','初三','初四','初五'][i],muted);
+          out+=mid(cx,203,34,i+7,today?bg:ink,560)+mid(cx,244,16,lunarDates[i+6].slice(-2),muted);
           out+=path(`M${x+16} 263h68`,line,1)+weather(t,cx-20,275,40,sky)+mid(cx,342,16,sky,ink,520);
           out+=mid(cx,385,18,'↑ '+high,ink,560)+mid(cx,420,17,'↓ '+low,muted,500)+'</g>';
         });
@@ -565,14 +597,13 @@ function renderScreen(dev,key,page,stage=1){
       const today='12月12日  星期六',lunar=lunarDate+' · '+periodName(period);
       const lunarRow=(x,y,size)=>module('lunar',txt(x-72,y,size,lunarDate,ink,500,'end')+
         box(x-56,y-23,56,32,11,alt)+mid(x-28,y+1,17,periodName(period),c1,600));
-      const quote='行到水穷处，坐看云起时。';
       const saying=(x,y,width)=>module('quote',
         box(x,y-17,4,21,2,c1)+txt(x+15,y,15,'每日一言',c1,550)+
-        txt(x+92,y,18,quote,ink,480)+txt(x+width,y,14,'唐 · 王维',muted,400,'end'));
+        txt(x+92,y,18,quote,ink,480)+txt(x+width,y,14,poet,muted,400,'end'));
       const current=(x,y,width)=>module('current',
         weather(t,x,y,52)+face(x+59,y+40,36,degree)+
         txt(x+177,y+21,17,`宁波 · ${s.weather}`,ink,530)+txt(x+177,y+46,15,hl,muted)+
-        txt(x+width,y+45,14,meteo.humidity,muted,400,'end'));
+        txt(x+width,y+21,15,meteo.wind,ink,480,'end')+txt(x+width,y+46,15,meteo.humidity,muted,400,'end'));
       const forecast=(x,y,width,expanded=false)=>{
         const step=width/6,cell=i=>x+step*(i+.5),size=expanded?40:28;
         let strip='';
@@ -605,26 +636,28 @@ function renderScreen(dev,key,page,stage=1){
         });
       }else if(h){
         out+=time(19,131,94,266)+txt(26,172,19,today,ink,550)+txt(340,172,16,'距冬至 10 天',muted,450,'end');
-        out+=module('lunar',txt(26,212,16,lunar,ink,500))+phase(242,183,42);
+        out+=module('lunar',txt(26,212,16,lunarDate,ink,500)+box(264,105,58,30,10,alt)+mid(293,126,16,periodName(period),c1,600));
+        out+=phase(248,183,42);
         out+=panel(362,47,418,179)+current(378,58,385)+path('M380 123H762',line,1);
         out+=forecast(370,137,402)+saying(26,262,747);
         for(let i=0;i<4;i++)out+=module('metric',infoCard(i,20+i*194,286,178,174));
       }else if(rail){
-        out+=time(20,153,108,307)+txt(27,203,22,today,ink,520)+phase(252,168,51);
-        out+=module('lunar',txt(27,259,20,lunarDate,ink,500)+box(311,231,70,39,12,alt)+mid(346,258,20,periodName(period),c1,610));
+        out+=time(20,145,108,307)+txt(27,205,22,today,ink,520)+phase(252,172,51);
+        out+=module('lunar',txt(27,259,19,lunarDate,ink,500)+box(311,231,70,39,12,alt)+mid(346,258,20,periodName(period),c1,610));
         out+=path('M27 301H390',line,1)+module('quote',
-          txt(27,345,16,'每日一言',c1,550)+txt(27,397,24,quote,ink,480)+txt(27,440,16,'唐 · 王维',muted));
+          txt(27,345,16,'每日一言',c1,550)+txt(27,397,24,quote,ink,480)+txt(27,440,16,poet,muted));
         out+=panel(414,48,366,411)+module('current',weather(t,433,66,60)+face(503,112,42,degree)+
-          txt(759,92,17,`宁波 · ${s.weather}`,ink,520,'end')+txt(759,119,15,hl,muted,400,'end'));
-        out+=path('M435 141H759',line,1);
+          txt(759,92,17,`宁波 · ${s.weather}`,ink,520,'end')+txt(759,119,15,hl,muted,400,'end')+
+          txt(437,151,16,meteo.wind,ink,480)+txt(759,151,15,meteo.humidity,muted,400,'end'));
+        out+=path('M435 168H759',line,1);
         out+=module('hours',meteo.hours.map(({label,sky,value},i)=>{
-          const y=175+49*i;
+          const y=201+46*i;
           return `<g data-hour="${i}">${txt(440,y,17,label,muted)}${weather(t,526,y-24,32,sky)}
             ${txt(575,y,16,sky,ink)}${txt(752,y,20,value,ink,540,'end')}</g>`;
         }).join(''));
       }else{
         // 离线时将四块性能卡让给预报趋势，时钟和气象数据仍然各显示一次。
-        out+=time(17,133,107,304)+txt(26,188,17,today,ink,550)+module('lunar',txt(357,188,15,`${almanac.year}年 ${almanac.date} · ${periodName(period)}`,muted,450,'end'));
+        out+=time(17,121,94,269)+txt(26,161,19,today,ink,550)+module('lunar',txt(26,193,18,lunar,ink,500));
         out+=panel(377,48,403,147)+current(393,62,369)+path('M396 126H760',line,1);
         out+=phase(392,132,52)+txt(755,166,17,'距冬至 10 天',muted,450,'end');
         out+=saying(26,237,747);
