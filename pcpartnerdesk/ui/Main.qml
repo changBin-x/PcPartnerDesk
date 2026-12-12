@@ -50,7 +50,7 @@ ApplicationWindow {
     property var networks: ({ssids:[],ports:[],aps:[]})
     property var shot: ({})
     property string draft: ""
-    property int baseline: -1
+    property int themeRevision: -1
     property int tab: 0
     property bool offline: false
     property var confirmations: ({})
@@ -86,12 +86,12 @@ ApplicationWindow {
         if(editable)send("get")
     }
     function reset() {
-        draft=""; baseline=-1; tab=0; offline=false; shot={}
+        draft=""; themeRevision=-1; tab=0; offline=false; shot={}
         pin.clear(); aliasInput.clear(); password.clear(); otp.clear()
         order=[]; orderBase=-1
     }
     function chooseTheme(k) {
-        if (!draft) baseline=node.revision===undefined?-1:node.revision
+        if (!draft) themeRevision=node.revision===undefined?-1:node.revision
         draft=k
     }
     function hostName(key) {return (node.host_names||{})[key] || key.slice(0,8)}
@@ -221,7 +221,7 @@ ApplicationWindow {
         onRejected:confirmations={}
     }
     Popup {
-        id:zoom;modal:true;anchors.centerIn:parent;padding:10
+        id:zoom;modal:true;focus:true;anchors.centerIn:parent;padding:10
         width:pico?148:820;height:pico?180:500
         closePolicy:Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background:Rectangle {color:"#141b22";radius:11}
@@ -332,7 +332,7 @@ ApplicationWindow {
                         Detail {label:"设备型号";value:pico?"Pico W":"ET700"}
                         Detail {label:"设备 ID";value:node.id?(pico?node.id.slice(-8):node.id.slice(0,8)):"—"}
                         Detail {label:"IP 地址";value:node.ip||"—"}
-                        Detail {label:"监控主机";value:(node.status||{}).host||"—"}
+                        Detail {label:"监控主机";value:node.online&&node.status&&node.status.host?hostName(node.status.host):"—"}
                         Detail {label:"屏幕主题";value:node.theme?Panel.themeLabel(node.theme):"未读取"}
                         Rule {}
                         Hint {text:editable?"仅向选中的设备发送操作。":"在同一局域网发现设备后，使用屏幕上的六位码完成配对。"}
@@ -363,7 +363,12 @@ ApplicationWindow {
                         Hint {text:has("theme")?"预览不会修改设备。应用后将读回核对。":"请先选择已配对且支持主题的在线设备。"}
                         RowLayout {
                             Btn {text:"撤销";enabled:!!draft;onClicked:draft=""}
-                            Btn {text:"应用到设备";primary:true;Layout.fillWidth:true;enabled:!busy&&has("theme")&&!!draft&&draft!==node.theme;onClicked:send("set",{revision:baseline,values:{theme:draft}})}
+                            Btn {
+                                text:"应用到设备";primary:true;Layout.fillWidth:true
+                                enabled:!busy&&has("theme")&&!!draft&&draft!==node.theme
+                                // 使用开始预览时的配置版本，避免覆盖期间其他主机的修改。
+                                onClicked:root.send("set",{revision:root.themeRevision,values:{theme:root.draft}})
+                            }
                         }
                     }
                 }

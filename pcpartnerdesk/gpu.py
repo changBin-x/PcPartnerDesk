@@ -84,8 +84,14 @@ def nvidia_rows(data):
     return result
 
 
+def _desktop_loads():
+    from . import nvcontrol
+
+    return nvcontrol.loads()
+
+
 def _nvidia():
-    return nvidia_rows(
+    cards = nvidia_rows(
         _run(
             [
                 "nvidia-smi",
@@ -94,6 +100,14 @@ def _nvidia():
             ]
         )
     )
+
+    # 部分旧款独显的 SMI 只返回温度与显存，X11 驱动仍可提供图形负载。
+    if any(g["load"] is None for g in cards.values()):
+        loads = _desktop_loads()
+        for slot, g in cards.items():
+            if g["load"] is None and slot in loads:
+                g.update(load=loads[slot], source="NVIDIA · NV-CONTROL")
+    return cards
 
 
 @functools.lru_cache(maxsize=1)
