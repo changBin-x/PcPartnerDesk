@@ -119,3 +119,43 @@ def test_autostart(tmp_path, monkeypatch):
     assert '"--tray"' in path.read_text()
     startup.autostart(False)
     assert not path.exists()
+
+
+def test_nvidia_graphics_by_pci(monkeypatch):
+    rows = (
+        "00000000:04:00.0, Test 1, [N/A], 300, 1000, 22\n"
+        "00000000:08:00.0, Test 2, 0, 120, 2000, 23\n"
+        "00000000:09:00.0, Test 3, N/A, 120, 2000, 26"
+    )
+    monkeypatch.setattr(gpu, "_run", lambda args: rows)
+    monkeypatch.setattr(
+        gpu,
+        "_desktop_loads",
+        lambda: {"0000:04:00.0": 37, "0000:08:00.0": 11, "0000:05:00.0": 62},
+    )
+    cards = gpu._nvidia()
+    first = cards["0000:04:00.0"]
+    assert first["load"] == 37
+    assert first["used"] == 300 and first["temp"] == 22
+    assert cards["0000:08:00.0"]["load"] == 0
+    assert cards["0000:09:00.0"]["load"] is None
+
+
+def test_nvidia_no_desktop_probe_if_smi_is_available(monkeypatch):
+    monkeypatch.setattr(gpu, "_run", lambda args: "00000000:04:00.0, GPU, 0, 300, 1000, 22")
+    monkeypatch.setattr(gpu, "_desktop_loads", lambda: pytest.fail("已有利用率，无需访问桌面"))
+    assert gpu._nvidia()["0000:04:00.0"]["load"] == 0
+
+
+def test_nvcontrol_graphics_only(monkeypatch):
+    from pcpartnerdesk import nvcontrol
+
+    assert nvcontrol._graphics(b"graphics=0, memory=98") == 0
+    assert nvcontrol._graphics(b"video=5, graphics=100, memory=4") == 100
+    for raw in (b"graphics=101", b"memory=54", b"graphics=N/A", b"graphics=4.1"):
+        assert nvcontrol._graphics(raw) is None
+    monkeypatch.delenv("DISPLAY", raising=False)
+    assert nvcontrol.loads() == {}
+    monkeypatch.setenv("DISPLAY", ":0")
+    monkeypatch.setattr(nvcontrol, "_libraries", lambda: None)
+    assert nvcontrol.loads() == {}
