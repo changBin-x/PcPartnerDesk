@@ -1,0 +1,121 @@
+"""主机采集、旧协议和本地配置的边界。"""
+
+import datetime as dt
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from pcpartnerdesk import almanac, gpu, metrics, startup, win_gpu
+from pcpartnerdesk.config import Config
+
+
+def test_dual_gpu():
+    nvidia = gpu.nvidia_rows("00000000:01:00.0, NVIDIA Test, [N/A], 1536, 4096, 38")
+    discrete = nvidia["0000:01:00.0"]
+    integrated = gpu.card("intel", "HD 5500")
+    integrated.update(load=0)
+    assert gpu.select([integrated, discrete], "") is discrete
+    assert discrete["load"] is None and discrete["used"] == 1536
+    assert gpu.select([integrated, discrete], "intel")["load"] == 0
+    assert gpu.select([discrete], "intel") is None
+    assert gpu.engine_load({("a", "r"): 1}, {("a", "r"): 1}, 1) == 0
+    assert gpu.engine_load({("a", "r"): 123}, {("a", "r"): 0}, 1) is None
+    assert (
+        gpu.engine_load(
+            {("a", "r"): 0, ("b", "r"): 0}, {("a", "r"): 150000000, ("b", "r"): 50000000}, 1
+        )
+        == 20
+    )
+
+
+def test_linux_amd(tmp_path, monkeypatch):
+    monkeypatch.setattr(gpu, "_run", lambda args: "")
+    root = tmp_path / "card3" / "device"
+    root.mkdir(parents=True)
+    for field, value in {
+        "vendor": "0x1002",
+        "gpu_busy_percent": "0",
+        "mem_info_vram_used": str(256 * gpu.MIB),
+        "mem_info_vram_total": str(8 * 1024 * gpu.MIB),
+    }.items():
+        (root / field).write_text(value)
+    reading = gpu.Graphics(tmp_path)._linux(1)[0]
+    assert reading["load"] == 0 and reading["used"] == 256 and reading["discrete"]
+
+
+def test_windows_counters():
+    keys = ["luid_0x00000000_0x0000000" + str(i) for i in range(3)]
+    devices = {k: gpu.card(k, name) for k, name in zip(keys, ["Intel", "AMD", "NVIDIA"])}
+
+    def row(i, engine, pid, value):
+        return f"pid_{pid}_{keys[i]}_phys_0_eng_{engine}_engtype_3D", value
+
+    readings = win_gpu.aggregate(
+        devices,
+        [row(0, 1, 1, 0), row(1, 0, 2, 21), row(1, 0, 3, 41), row(1, 1, 2, 46)],
+        [(keys[2] + "_phys_0", 2 * gpu.MIB)],
+    )
+    assert [g["load"] for g in readings] == [0, 62, None]
+    assert [g["used"] for g in readings] == [None, None, 2]
+
+
+@pytest.mark.parametrize("load", [0, 100, None])
+def test_compatibility(monkeypatch, load):
+    reading = metrics.Sampler().collect({})
+    reading.update(
+        gpu={"name": "测试显卡", "load": load, "temp": 0, "used": 65, "total": 1024},
+        rx=1024000,
+        tx=0,
+    )
+    legacy = metrics.et_metrics(reading)
+    assert legacy["net_rx_kbps"] == 1000
+    assert legacy["gpu_pct"] == (-1 if load is None else load)
+    packet = metrics.pico_packet(reading)
+    assert json.loads(packet)["rx"] == 1.024
+    root = Path(os.getenv("PCPARTNER_PROJECTS", Path.home() / "Projects"))
+    if (root / "PcPartnerWithRpiPicoW/pc_metrics/protocol.py").exists():
+        monkeypatch.syspath_prepend(str(root / "PcPartnerWithRpiPicoW"))
+        from pc_metrics.protocol import decode_packet
+
+        assert decode_packet(packet)["gpu"] == load
+    if (root / "UsefulPanel/agent/usefulpanel_agent/schema.py").exists():
+        monkeypatch.syspath_prepend(str(root / "UsefulPanel/agent"))
+        from usefulpanel_agent.schema import validate_metrics
+
+        assert validate_metrics(legacy)
+
+
+def test_leap_year_and_holidays():
+    assert almanac.view(dt.date(2026, 12, 12))["workStatus"] == "休"
+    assert almanac.view(dt.date(2026, 1, 4))["workStatus"] == "班"
+    assert almanac.view(dt.date(2026, 10, 1))["workStatus"] == "休"
+    assert len(almanac.view(dt.date(2028, 2, 29))["lunarDates"]) == 29
+    assert almanac.view(dt.date(2028, 2, 29))["workStatus"] == "—"
+    assert almanac.view(dt.date(2036, 1, 1))["available"] is False
+
+
+def test_migration(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    old = tmp_path / "PcPartner" / "settings.json"
+    old.parent.mkdir()
+    old.write_text('{"pause":true,"autostart":true,"nic":"eth0","theme":0,"devices":{"old":1}}')
+    root = tmp_path / "PcPartnerDesk"
+    config = Config(root)
+    assert config.data["nic"] == "eth0" and config.data["paused"] and config.data["autostart"]
+    assert config.data["devices"] == {} and "theme" not in config.data
+    assert "devices" not in config.public()
+    assert Config(root).data["host"] == config.data["host"] and old.exists()
+    if os.name != "nt":
+        assert (config.path.stat().st_mode & 0o077) == 0
+
+
+@pytest.mark.skipif(os.name == "nt", reason="不写宿主注册表")
+def test_autostart(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    startup.autostart(True)
+    path = tmp_path / "autostart/PcPartnerDesk.desktop"
+    assert '"--tray"' in path.read_text()
+    startup.autostart(False)
+    assert not path.exists()
