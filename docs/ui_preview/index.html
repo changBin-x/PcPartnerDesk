@@ -342,7 +342,7 @@ function code(dev,stage,x,y,unit){
   const [n,pattern]=qrSamples[dev.model+stage];
   return `<g transform="translate(${x} ${y}) scale(${unit})" shape-rendering="crispEdges">${box(0,0,n,n,0,'white')}<path fill="black" d="${pattern}"/></g>`;
 }
-function weather(t,x,y,size,k=s.weather){
+function weather(t,x,y,size,k=live?.weather.sky??s.weather){
   const dark=t.bg==='#000000',sun=dark?'#ffbf38':'#df8211',cloud=dark?'#ebf0fe':'#887566',water=dark?'#83caff':'#286692';
   let shape='';
   if(k==='同步中') shape=[11,20,29].map(a=>circle(a,20,2,t.muted)).join('');
@@ -358,8 +358,46 @@ function weather(t,x,y,size,k=s.weather){
   }
   return `<g transform="translate(${x} ${y}) scale(${size/40})">${shape}</g>`;
 }
+// 双击打开时始终使用离线样例。仅回环服务注入联网快照，浏览器不接触外部服务或密钥。
+let live=null;
+let clockBase=performance.now();
+let interrupted=false;
+function syncCaption(){
+  if(!live)return '交互预览 · 模拟数据';
+  const wx=live.weather;
+  const state=interrupted?'服务中断，显示上次快照':live.timeSource;
+  return `北京时间 · ${esc(state)}　${esc(wx.source)} ${esc(wx.at)}${live.cached?' · 缓存':''}　设备模拟`;
+}
+async function syncSnapshot(){
+  if(!live)return;
+  if(document.hidden||modal.open){
+    setTimeout(syncSnapshot,3000);
+    return;
+  }
+  let data;
+  try{
+    const response=await fetch('/snapshot.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(response.ok)data=await response.json();
+  }catch(error){
+    if(!(error instanceof TypeError||error.name==='TimeoutError'||error instanceof SyntaxError))throw error;
+  }
+  if(data){
+    const changed=interrupted||data.timeSource!==live.timeSource||data.cached!==live.cached||
+      JSON.stringify(data.calendar)!==JSON.stringify(live.calendar)||
+      JSON.stringify(data.weather)!==JSON.stringify(live.weather);
+    live=data;
+    clockBase=performance.now();
+    interrupted=false;
+    if(changed&&modes.includes(s.route)&&!modal.open)render();
+  }else interrupted=true;
+  const status=$('#sync-status');
+  if(status)status.innerHTML=syncCaption();
+  const seconds=60-Math.floor((live.epoch+performance.now()-clockBase)/1000)%60;
+  setTimeout(syncSnapshot,interrupted?15000:live.refreshing?2500:seconds*1000+100);
+}
 const sessionStart=Date.now();
 function clock(){
+  if(live)return new Date(live.epoch+performance.now()-clockBase+8*3600000).toISOString().slice(11,19);
   const elapsed=Math.floor((Date.now()-sessionStart)/1000);
   const stamp=new Date((10*3600+8*60+21+elapsed)*1000).toISOString().slice(11,19);
   return d().pico||s.demoHour===''?stamp:s.demoHour.padStart(2,'0')+stamp.slice(2);
@@ -398,6 +436,7 @@ function readings(h){
 }
 // 日期、天气、月相和一言均为同一个演示日的样例。当前实况和预报以不同时间点呈现。
 function climate(stamp){
+  if(live)return live.weather;
   const pending=s.weather==='同步中', freezing=s.weather==='雪';
   const forecasts=freezing?['雪','雪','阴','阴','雪','雪']:['多云','晴','晴','多云','阴','雨'];
   const values=[1,2,3,2,1,0].map(delta=>(freezing?-12:20)+delta);
@@ -415,12 +454,23 @@ function climate(stamp){
     range:`↑ ${days[5].high}   ↓ ${days[5].low}`,
     humidity:pending?'湿度 --':'湿度 52%',wind:pending?'风力 --':'东北风2级'};
 }
-function moon(t,x,y,size){
+// 以农历日近似显示盈亏，按日更新，不用于精确天文计算。
+function moonPhase(date){
+  const names='初一 初二 初三 初四 初五 初六 初七 初八 初九 初十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十 廿一 廿二 廿三 廿四 廿五 廿六 廿七 廿八 廿九 三十';
+  const age=names.split(' ').indexOf(date.slice(-2));
+  const index=Math.round(age*8/29.53)%8;
+  return {index,name:['新月','峨眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'][index]};
+}
+function moon(t,x,y,size,index){
   const dark=t.bg==='#000000',lit=dark?'#ffe3a1':'#ffe5a3',sky=dark?'#353743':'#565266';
   const star=(a,b,r)=>`<path d="M${a} ${b-r}q0 ${r} ${r} ${r}q-${r} 0 -${r} ${r}q0 -${r} -${r} -${r}q${r} 0 ${r} -${r}Z" fill="${dark?lit:t.colors[1]}"/>`;
+  const half=Math.min(index,8-index);
+  const edge=half===2?'L29 7':`A13 23 0 0 ${half===3?1:0} 29 7`;
+  const light=half===0?'':half===4?circle(29,30,23,lit):
+    `<path d="M29 7 A23 23 0 0 1 29 53 ${edge}" fill="${lit}"/>`;
   return `<g transform="translate(${x} ${y}) scale(${size/60})">
     ${circle(29,30,23,sky)}${circle(20,27,4,'#ffffff12')}${circle(29,42,2.8,'#ffffff12')}
-    <path d="M29 7 A23 23 0 0 1 29 53 A13 23 0 0 0 29 7" fill="${lit}"/>
+    <g transform="${index>4?'translate(58 0) scale(-1 1)':''}">${light}</g>
     ${star(51,9,5)}${star(7,50,4)}</g>`;
 }
 // 同一份预览月数据供主页、周历和月历使用。公历月首及农历初一显示月份。
@@ -439,36 +489,39 @@ const poems=[
   ['随风潜入夜，润物细无声。','唐 · 杜甫'],
   ['欲穷千里目，更上一层楼。','唐 · 王之涣']
 ];
-const poemForDay=day=>poems[Math.floor(Date.UTC(2026,11,day)/86400000)%poems.length];
-const [quote,poet]=poemForDay(previewDay);
-function monthView(t){
+const poemForDay=(day,year=2026,month=12)=>poems[Math.floor(Date.UTC(year,month-1,day)/86400000)%poems.length];
+function monthView(t,cal){
+  const {lunarDates,day:previewDay,first:firstColumn}=cal;
   const {ink,muted,colors,card,bg,line,r}=t;
   const [accent,weekend]=colors;
-  const firstColumn=(new Date(Date.UTC(2026,11,1)).getUTCDay()+6)%7;
+  const sixRows=firstColumn+lunarDates.length>35,pitch=sixRows?50:59;
   const center=column=>79+107*column;
   let out=box(20,104,760,356,r,card,t===themes.A?'none':line);
   for(let i=0;i<7;i++)out+=mid(center(i),134,16,'周'+'一二三四五六日'[i],i>4?weekend:muted,550);
   out+=path('M40 149H760',line,1);
   lunarDates.forEach((full,i)=>{
     const day=i+1,slot=i+firstColumn,current=day===previewDay;
-    const x=center(slot%7),y=179+59*Math.floor(slot/7);
+    const x=center(slot%7),y=(sixRows?171:179)+pitch*Math.floor(slot/7);
     const newMonth=full.endsWith('初一');
     const caption=i===0||newMonth?full:full.slice(-2);
     out+=`<g data-date="${day}"${current?' aria-current="date"':''}><title>12月${day}日 · 农历${full}</title>`;
-    if(current)out+=box(x-45,y-23,90,52,Math.min(14,r),accent);
-    out+=mid(x,y,21,day,current?bg:ink,current?650:500);
-    out+=mid(x,y+22,15,caption,current?bg:newMonth?accent:muted,current||newMonth?600:450)+'</g>';
+    if(current)out+=box(x-45,y-(sixRows?20:23),90,sixRows?46:52,Math.min(14,r),accent);
+    out+=mid(x,y,sixRows?19:21,day,current?bg:ink,current?650:500);
+    out+=mid(x,y+(sixRows?20:22),sixRows?14:15,caption,current?bg:newMonth?accent:muted,current||newMonth?600:450)+'</g>';
   });
   return out;
 }
 // 预览日为 2026-12-12。字段与吉凶顺序取自 UsefulPanel 的 calendar_get_day_info。
 const almanac={
-  year:'丙午',zodiac:'马',date:lunarDates[previewDay-1],month:'庚子',day:'庚申',nayin:'石榴木',
+  year:'丙午',zodiac:'马',term:'冬至',daysUntil:10,date:lunarDates[previewDay-1],month:'庚子',day:'庚申',nayin:'石榴木',
   yi:'解除　扫舍　馀事勿取',ji:'诸事不宜',chongsha:'冲虎（甲寅）煞南',
   pengzu:'庚不经络织机虚张　申不安床鬼祟入房',luck:'110011010010'
 };
 const branches='子丑寅卯辰巳午未申酉戌亥';
-const lunarDate=`${almanac.year}（${almanac.zodiac}）年 ${almanac.date}`;
+const demoCalendar={year:2026,month:12,day:previewDay,weekday:5,first:1,lunarDates,almanac,
+  week:lunarDates.slice(6,13).map((entry,i)=>[7+i,entry.slice(-2)])};
+const dayName=cal=>'星期'+'一二三四五六日'[cal.weekday];
+const monthName=cal=>`${cal.year} 年 ${cal.month} 月`;
 // 同 ET700 的 HourToShichen，23 点和次日 0 点同属子时。
 const periodIndex=hour=>Math.floor((hour+1)/2)%12;
 const periodName=index=>branches[index]+'时';
@@ -476,25 +529,26 @@ const hourLabel=hour=>String((hour+24)%24).padStart(2,'0')+':00';
 function periodRange(index){
   return hourLabel(index*2-1)+' – '+hourLabel(index*2+1);
 }
-function almanacView(t,meteo,period){
+function almanacView(t,meteo,period,cal,lunarDate){
+  const {almanac}=cal;
   const {ink,muted,card,alt,r,line,colors,bg}=t;
   const [accent,second,third]=colors;
   const rect=(x,y,w,h,fill)=>box(x,y,w,h,r,fill,t===themes.A?'none':line);
   const label=(x,y,name)=>txt(x,y,16,name,muted,500);
   const border=path('M340 157H758 M340 246H758',line,1);
   const detail=(y,name,value)=>label(340,y,name)+txt(399,y,17,value,ink,500);
-  const taboo=(y,name,value,color)=>box(339,y-23,32,30,9,alt)+mid(355,y-2,18,name,color,650)+txt(390,y-2,18,value,ink,520);
+  const taboo=(y,name,value,color)=>box(339,y-23,32,30,9,alt)+mid(355,y-2,18,name,color,650)+txt(390,y-2,value.length>20?15:18,value,ink,520);
 
   // 左侧保留大字号日期和当前时辰。倒计时下方紧接当日气象。
-  let out=rect(20,48,278,315,alt)+mid(159,91,20,'2026 年 12 月　星期六',ink,530);
-  out+=txt(159,201,110,'12',accent,600,'middle','class="num"')+mid(159,248,17,'农历'+lunarDate,ink,520);
+  let out=rect(20,48,278,315,alt)+mid(159,91,20,monthName(cal)+'　'+dayName(cal),ink,530);
+  out+=txt(159,201,110,cal.day,accent,600,'middle','class="num"')+mid(159,248,17,'农历'+lunarDate,ink,520);
   out+=path('M42 271H276',line,1)+`<g data-block="period">`+
     txt(44,327,31,periodName(period),accent,620)+txt(272,307,15,'当前时辰',muted,500,'end')+
     txt(272,335,18,periodRange(period),ink,520,'end')+'</g>';
-  out+=rect(314,48,466,315,card)+txt(340,85,22,'距「冬至」还有 10 天',ink,560);
+  out+=rect(314,48,466,315,card)+txt(340,85,22,`距「${almanac.term}」还有 ${almanac.daysUntil} 天`,ink,560);
   out+=txt(756,84,16,'今日大历',accent,560,'end');
   out+=`<g data-block="day-weather">`+weather(t,337,100,44)+txt(389,134,30,meteo.now,ink,530)+
-    txt(495,116,16,`宁波 · ${s.weather}`,ink,500)+txt(495,141,15,meteo.range,muted)+
+    txt(495,116,16,`宁波 · ${meteo.sky??s.weather}`,ink,500)+txt(495,141,15,meteo.range,muted)+
     txt(755,116,15,meteo.humidity,muted,400,'end')+txt(755,141,15,meteo.wind,muted,400,'end')+'</g>';
   out+=border+taboo(191,'宜',almanac.yi,accent)+taboo(231,'忌',almanac.ji,third);
   out+=detail(278,'干支',`${almanac.month}月　${almanac.day}日`)+label(606,278,'纳音')+txt(665,278,17,almanac.nayin,ink,500);
@@ -516,6 +570,10 @@ function renderScreen(dev,key,page,stage=1){
   const [c1,c2,c3,c4]=colors;
   const num=key==='B'||key==='C'?'serif':'num';
   const face=(x,y,z,value,c=ink,wgt=450,extra='')=>txt(x,y,z,value,c,wgt,'start',`class="${num}" ${extra}`);
+  const cal=live?.calendar??demoCalendar;
+  const {almanac}=cal;
+  const lunarDate=`${almanac.year}（${almanac.zodiac}）年 ${almanac.date}`;
+  const today=`${cal.month}月${cal.day}日  ${dayName(cal)}`;
   const stampNow=clock(),period=periodIndex(Number(stampNow.slice(0,2)));
   const meteo=climate(stampNow),degree=meteo.now,hl=pico&&meteo.pending?'等待同步':meteo.range;
   let out=box(0,0,w,height,0,bg);
@@ -527,9 +585,9 @@ function renderScreen(dev,key,page,stage=1){
     }else if(page==='clock'||!h){
       out+=circle(7,8,2.5,dev.online?c1:muted)+txt(13,11,8,dev.online?'无线已连接':'无线未连',muted);
       out+=panel(3,17,122,59)+mid(64,39,20,stampNow,ink,560).replace('<text ','<text data-tick="full" ');
-      out+=mid(64,53,9,'12月12日  星期六',c1)+mid(64,67,8,'农历十一月初四',muted);
+      out+=mid(64,53,9,today,c1)+mid(64,67,8,'农历'+almanac.date,muted);
       out+=panel(3,81,122,75,alt)+weather(t,11,90,30)+mid(82,111,18,degree,ink,550);
-      out+=mid(64,130,10,s.weather+' · 宁波',c1,550)+mid(64,146,9,hl,muted);
+      out+=mid(64,130,10,(meteo.sky??s.weather)+' · 宁波',c1,550)+mid(64,146,9,hl,muted);
     }else{
       out+=txt(5,12,8,'↑ '+h.tx+' M',c1,600)+txt(54,12,8,'↓ '+h.rx+' M',c2,600);
       for(let i=0;i<4;i++)out+=box(111+i*4,10-i*2.3,2.3,3+i*2.3,1,ink);
@@ -563,20 +621,20 @@ function renderScreen(dev,key,page,stage=1){
       out+=txt(55,364,18,'设备  '+dev.id,muted)+txt(55,401,18,'演示配对码   628391',c1,600);
       out+=code(dev,stage,492,113,8)+mid(608,383,16,stage===1?'热点码 · 演示':'网页码 · 演示',muted);
     }else if(page==='day'){
-      out+=almanacView(t,meteo,period);
+      out+=almanacView(t,meteo,period,cal,lunarDate);
     }else if(page==='week'||page==='month'){
-      out+=txt(23,86,28,'2026 年 12 月',ink,600);
+      out+=txt(23,86,28,monthName(cal),ink,600);
       const heading={month:'月历',week:'本周历 · 宁波'};
       out+=txt(777,84,19,heading[page],c1,540,'end');
       if(page==='month'){
-        out+=monthView(t);
+        out+=monthView(t,cal);
       }else if(page==='week'){
         meteo.days.forEach(({sky,high,low},i)=>{
-          const x=20+110*i,cx=x+50,today=i===5;
+          const x=20+110*i,cx=x+50,today=i===cal.weekday;
           out+=`<g data-day="${i}">`+panel(x,110,100,344,today?alt:card);
           out+=mid(cx,148,17,'周'+'一二三四五六日'[i],today?c1:muted,550);
           if(today)out+=circle(cx,191,29,c1);
-          out+=mid(cx,203,34,i+7,today?bg:ink,560)+mid(cx,244,16,lunarDates[i+6].slice(-2),muted);
+          out+=mid(cx,203,34,cal.week[i][0],today?bg:ink,560)+mid(cx,244,16,cal.week[i][1],muted);
           out+=path(`M${x+16} 263h68`,line,1)+weather(t,cx-20,275,40,sky)+mid(cx,342,16,sky,ink,520);
           out+=mid(cx,385,18,'↑ '+high,ink,560)+mid(cx,420,17,'↓ '+low,muted,500)+'</g>';
         });
@@ -588,8 +646,9 @@ function renderScreen(dev,key,page,stage=1){
       const time=(x,y,size,secondsX)=>module('clock',
         face(x,y,size,stampNow.slice(0,5),key==='C'?c1:ink,380,'data-tick="hm"')+
         face(secondsX,y-size*.43,Math.round(size*.34),stampNow.slice(-2),muted,400,'data-tick="sec"'));
-      const phase=(x,y,size)=>module('moon',moon(t,x,y,size)+txt(x+size+6,y+size*.63,16,'峨眉月',c2,550));
-      const today='12月12日  星期六';
+      const moonToday=moonPhase(almanac.date);
+      const phase=(x,y,size)=>module('moon',moon(t,x,y,size,moonToday.index)+txt(x+size+6,y+size*.63,16,moonToday.name,c2,550));
+      const [quote,poet]=poemForDay(cal.day,cal.year,cal.month);
       const lunarRow=(x,y,size)=>module('lunar',txt(x-72,y,size,lunarDate,ink,500,'end')+
         box(x-56,y-23,56,32,11,alt)+mid(x-28,y+1,17,periodName(period),c1,600));
       const saying=(x,y,width)=>module('quote',
@@ -597,7 +656,7 @@ function renderScreen(dev,key,page,stage=1){
         txt(x+92,y,18,quote,ink,480)+txt(x+width,y,14,poet,muted,400,'end'));
       const current=(x,y,width)=>module('current',
         weather(t,x,y,52)+face(x+59,y+40,36,degree)+
-        txt(x+177,y+21,17,`宁波 · ${s.weather}`,ink,530)+txt(x+177,y+46,15,hl,muted)+
+        txt(x+177,y+21,17,`宁波 · ${meteo.sky??s.weather}`,ink,530)+txt(x+177,y+46,15,hl,muted)+
         txt(x+width,y+21,15,meteo.wind,ink,480,'end')+txt(x+width,y+46,15,meteo.humidity,muted,400,'end'));
       const forecast=(x,y,width)=>{
         const step=width/6,cell=i=>x+step*(i+.5),size=28;
@@ -628,7 +687,7 @@ function renderScreen(dev,key,page,stage=1){
         out+=path('M27 301H390',line,1)+module('quote',
           txt(27,345,16,'每日一言',c1,550)+txt(27,397,24,quote,ink,480)+txt(27,440,16,poet,muted));
         out+=panel(414,48,366,411)+module('current',weather(t,433,66,60)+face(503,112,42,degree)+
-          txt(759,92,17,`宁波 · ${s.weather}`,ink,520,'end')+txt(759,119,15,hl,muted,400,'end')+
+          txt(759,92,17,`宁波 · ${meteo.sky??s.weather}`,ink,520,'end')+txt(759,119,15,hl,muted,400,'end')+
           txt(437,151,16,meteo.wind,ink,480)+txt(759,151,15,meteo.humidity,muted,400,'end'));
         out+=path('M435 168H759',line,1);
         out+=module('hours',meteo.hours.map(({label,sky,value},i)=>{
@@ -653,7 +712,7 @@ function tabs(list,selected,prefix){
 function appearance(){
   const dark=s.appearance==='dark'||(s.appearance==='system'&&systemDark.matches);
   document.documentElement.classList.toggle('night',dark);
-  $('#top').innerHTML=`<div class="brand">${brand} PcPartnerDesk <small>2.0</small></div><div class="actions"><span class="muted">交互预览 · 模拟数据</span><i class="sep"></i>${tool('appearance',dark?'sun':'moon',dark?'切换浅色外观':'切换深色外观')}${tool('reset','refresh','重置演示')}${tool('help','help','预览说明')}</div>`;
+  $('#top').innerHTML=`<div class="brand">${brand} PcPartnerDesk <small>2.0</small></div><div class="actions"><span id="sync-status" class="muted">${syncCaption()}</span><i class="sep"></i>${tool('appearance',dark?'sun':'moon',dark?'切换浅色外观':'切换深色外观')}${tool('reset','refresh','重置演示')}${tool('help','help','预览说明')}</div>`;
 }
 function shell(){
   appearance();
@@ -683,7 +742,7 @@ function simulationControls(){
   if(d().pico)return '';
   if(s.page!=='home'){
     const restore=s.previewOffline?btn('simulate','恢复主机','','link'):'';
-    if(s.page!=='day')return restore;
+    if(live||s.page!=='day')return restore;
     const hours=Object.fromEntries(Array.from({length:24},(_,i)=>[i,hourLabel(i)+' · '+periodName(periodIndex(i))]));
     return restore+select('demoHour',{'':'时辰随钟',...hours},s.demoHour,'模拟时辰');
   }
@@ -692,12 +751,13 @@ function simulationControls(){
   return btn('simulate',state,'','link',connected?`aria-pressed="${s.previewOffline}"`:'disabled');
 }
 function weatherSelect(){
+  if(live)return `<small>${esc(live.weather.source)} ${esc(live.weather.at)}</small>`;
   return select('weather',Object.fromEntries(weatherNames.map(k=>[k,k])),s.weather,'模拟天气');
 }
 function preview(editing){
   const dev=d(),key=editing?s.draft:dev.theme;
   const controls=(!dev.pico?tool('shot','camera','模拟获取当前设备单帧',yes()?'':'disabled'):'')+tool('zoom','expand','查看原尺寸');
-  const captions=`<div class="section"><div class="row"><h2>${editing?themeLabel(key):'屏幕预览'}</h2><small>${dev.pico?'128 × 160':'800 × 480'} · 本地模拟</small></div><div class="row wrap">${simulationControls()}${!dev.pico&&['day','week'].includes(s.page)?weatherSelect():''}${controls}</div></div>`;
+  const captions=`<div class="section"><div class="row"><h2>${editing?themeLabel(key):'屏幕预览'}</h2><small>${dev.pico?'128 × 160':'800 × 480'} · ${live?'联网预览':'本地模拟'}</small></div><div class="row wrap">${simulationControls()}${!dev.pico&&['day','week'].includes(s.page)?weatherSelect():''}${controls}</div></div>`;
   return `<article class="card viewcard">${captions}
     <div class="displaybox">${framed(dev,key,s.page,s.qr)}</div>
     <div class="between wrap">${tabs(pages(),pageName(),'page')}${subTabs()||`<div class="row">${!editing?btn('nav:themes','切换主题','themes','link'):''}${editing||!dev.pico?weatherSelect():''}</div>`}</div>
@@ -1155,6 +1215,7 @@ function refreshClock(){
 }
 setInterval(refreshClock,1000);
 render();
+if(live)setTimeout(syncSnapshot,1500);
 </script>
 </body>
 </html>

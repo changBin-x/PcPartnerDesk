@@ -1,0 +1,190 @@
+"""在远程主机回环地址展示联网评审页。只读联网，不修改系统时钟或设备。"""
+
+import calendar
+import datetime as dt
+import functools
+import http.server
+import json
+import os
+import pathlib
+import socket
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.parse
+
+import weather_preview as weather
+
+HERE = pathlib.Path(__file__).resolve().parent
+ET_SRC = HERE.parents[2] / "UsefulPanel/device/src"
+NTP_SERVERS = ("ntp.aliyun.com", "ntp.tencent.com")
+NTP_EPOCH = 2208988800
+PORT = 18731
+
+
+def _read_ntp(host):
+    """只接收已查询服务器的回包，核对请求标记、同步状态和时间窗口。"""
+    marker = os.urandom(8)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(2)
+        sock.connect((host, 123))
+        start = time.monotonic()
+        sock.send(b"\x23" + bytes(39) + marker)
+        packet = sock.recv(512)
+        elapsed = time.monotonic() - start
+    if (len(packet) < 48 or packet[0] >> 6 == 3 or packet[0] & 7 != 4
+            or not 1 <= packet[1] <= 15 or packet[24:32] != marker):
+        raise ValueError("无效的授时回复")
+    seconds, fraction = struct.unpack("!II", packet[40:48])
+    epoch = seconds - NTP_EPOCH + fraction / 2**32 + elapsed / 2
+    # 以主机时间定位 2036 年的 NTP 纪元回绕，不允许异常回包跳日。
+    epoch += round((time.time() - epoch) / 2**32) * 2**32
+    if abs(epoch - time.time()) > 86400:
+        raise ValueError("授时偏差超过一天")
+    return epoch
+
+
+def _calendar_tool(directory):
+    """仅编译主机查询工具，直接链接同级 UsefulPanel 的原版历法引擎。"""
+    exe = pathlib.Path(directory) / "calendar"
+    subprocess.run([
+        "cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", ET_SRC,
+        HERE / "calendar_preview.c", ET_SRC / "core/calendar_engine.c",
+        "-o", exe,
+    ], check=True)
+    return exe
+
+
+@functools.lru_cache(maxsize=2)
+def calendar_view(exe: pathlib.Path, today: dt.date) -> dict:
+    """用同一个北京时间日期生成整月、跨月周历、黄历及节气。"""
+    first, size = calendar.monthrange(today.year, today.month)
+    month = [today.replace(day=i) for i in range(1, size + 1)]
+    week = [today + dt.timedelta(days=i - today.weekday()) for i in range(7)]
+    dates = sorted(set(month + week))
+    result = subprocess.run(
+        [exe], input="".join(f"{date}\n" for date in dates),
+        capture_output=True, encoding="utf-8", check=True, timeout=3)
+    keys = ("year zodiac lunarMonth lunarDay month day yi ji nayin "
+            "chongsha pengzu term daysUntil luck").split()
+    items = {date: dict(zip(keys, line.split("\t"), strict=True))
+             for date, line in zip(dates, result.stdout.splitlines(),
+                                   strict=True)}
+    lunar = [items[d]["lunarMonth"] + items[d]["lunarDay"] for d in month]
+    almanac = items[today]
+    almanac["date"] = lunar[today.day - 1]
+    almanac["yi"] = almanac["yi"] or "诸事皆宜"
+    almanac["ji"] = almanac["ji"] or "诸事不忌"
+    return {
+        "year": today.year, "month": today.month, "day": today.day,
+        "weekday": today.weekday(), "first": first, "lunarDates": lunar,
+        "week": [[d.day, items[d]["lunarDay"]] for d in week],
+        "almanac": almanac,
+    }
+
+
+class Preview:
+    """共享同一份校时和气象快照。仅页面活跃时按需刷新。"""
+
+    def __init__(self, exe: pathlib.Path):
+        self.exe = exe
+        self.anchor = None
+        self.wx = None
+        self.cached = False
+        self.next_time = self.next_weather = 0.0
+        self.lock = threading.Lock()
+
+    def now(self) -> dt.datetime:
+        """NTP 偏移与单调时钟配合，首次不可达时标明主机时间。"""
+        seconds = self.anchor[0] + time.monotonic() if self.anchor else time.time()
+        return dt.datetime.fromtimestamp(seconds, weather.CHINA)
+
+    def _refresh(self):
+        try:
+            if time.monotonic() >= self.next_time:
+                for host in NTP_SERVERS:
+                    try:
+                        self.anchor = (_read_ntp(host) - time.monotonic(), host)
+                    except (OSError, ValueError):
+                        continue
+                    self.next_time = time.monotonic() + 6 * 3600
+                    break
+                else:
+                    self.next_time = time.monotonic() + 300
+                    if self.anchor:
+                        self.anchor = (self.anchor[0], "上次校时续走")
+            if time.monotonic() >= self.next_weather:
+                data = weather.fetch_weather(self.now())
+                if data:
+                    self.wx = data
+                self.cached = not data
+                self.next_weather = time.monotonic() + (900 if data else 180)
+        finally:
+            self.lock.release()
+
+    def snapshot(self) -> dict:
+        """先返回可用内容，在后台对时并更新天气，失败不阻塞设备预览。"""
+        due = min(self.next_time, self.next_weather)
+        if time.monotonic() >= due and self.lock.acquire(blocking=False):
+            threading.Thread(target=self._refresh, daemon=True).start()
+        now = self.now()
+        wx = weather.weather_view(self.wx, now)
+        return {
+            "epoch": round(now.timestamp() * 1000),
+            "timeSource": self.anchor[1] if self.anchor else "主机时间 · 未校时",
+            "calendar": calendar_view(self.exe, now.date()),
+            "weather": wx, "cached": self.cached and not wx["pending"],
+            "refreshing": self.lock.locked(),
+        }
+
+
+class PreviewHandler(http.server.BaseHTTPRequestHandler):
+    """仅提供网页和快照，不开放目录、文件下载或代发请求。"""
+
+    def do_GET(self) -> None:
+        """限制 Host，浏览器只读取回环地址，不直接请求天气服务商。"""
+        if self.headers.get("Host") != f"127.0.0.1:{PORT}":
+            self.send_error(403)
+            return
+        path = urllib.parse.urlsplit(self.path).path
+        if path not in ("/", "/index.html", "/snapshot.json"):
+            self.send_error(404)
+            return
+        state = self.server.preview.snapshot()
+        value = json.dumps(state, allow_nan=False).replace("<", "\\u003c")
+        if path == "/snapshot.json":
+            body, mime = value, "application/json"
+        else:
+            html = (HERE / "index.html").read_text(encoding="utf-8")
+            html = html.replace("default-src 'none';",
+                                "default-src 'none'; connect-src 'self';")
+            body = html.replace("let live=null;", f"let live={value};")
+            mime = "text/html"
+        data = body.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, format, *args):
+        """不保存含查询参数的访问记录。"""
+
+
+def main() -> None:
+    """启动仅本机可访问的评审服务。"""
+    with tempfile.TemporaryDirectory(prefix="pcdesk-calendar-") as temp:
+        preview = Preview(_calendar_tool(temp))
+        with http.server.ThreadingHTTPServer(
+                ("127.0.0.1", PORT), PreviewHandler) as server:
+            server.preview = preview
+            print(f"http://127.0.0.1:{PORT}/", flush=True)
+            server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
