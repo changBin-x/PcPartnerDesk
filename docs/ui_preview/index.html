@@ -301,7 +301,8 @@ const routes={desk:'监控台',devices:'我的设备',themes:'屏幕主题',wifi
 const modes=['desk','themes','compare'];
 const params=new URLSearchParams(location.search);
 const s={device:params.get('device')==='pico'?1:0,route:Object.hasOwn(routes,params.get('variant'))?params.get('variant'):'desk',
- layout:params.get('layout')==='rail'?'rail':'clock',previewOffline:params.get('host')==='off',
+ layout:params.get('layout')==='clock'?'clock':'rail',
+ demoHour:/^([0-9]|1[0-9]|2[0-3])$/.test(params.get('hour'))?params.get('hour'):'',previewOffline:params.get('host')==='off',
  draft:null,page:'home',appearance:'system',paused:false,autostart:true,weather:'多云',hostTab:0,qr:1};
 const d=()=>devices[s.device];
 const yes=()=>d().online;
@@ -364,7 +365,8 @@ function weather(t,x,y,size,k=s.weather){
 const sessionStart=Date.now();
 function clock(){
   const elapsed=Math.floor((Date.now()-sessionStart)/1000);
-  return new Date((10*3600+8*60+21+elapsed)*1000).toISOString().slice(11,19);
+  const stamp=new Date((10*3600+8*60+21+elapsed)*1000).toISOString().slice(11,19);
+  return d().pico||s.demoHour===''?stamp:s.demoHour.padStart(2,'0')+stamp.slice(2);
 }
 const waves=[
  [22,24,22,28,26,42,34,36,30,32,26,42,50,49,28,26,28,27,34,44,39,42,37,38,51,56,46,44,32,37,38,29,31,30,33,32],
@@ -425,13 +427,62 @@ function moon(t,x,y,size){
     <path d="M29 7 A23 23 0 0 1 29 53 A13 23 0 0 0 29 7" fill="${lit}"/>
     ${star(51,9,5)}${star(7,50,4)}</g>`;
 }
+// 预览日为 2026-12-12。字段与吉凶顺序取自 UsefulPanel 的 calendar_get_day_info。
+const almanac={
+  year:'丙午',date:'十一月初四',month:'庚子',day:'庚申',nayin:'石榴木',
+  yi:'解除　扫舍　馀事勿取',ji:'诸事不宜',chongsha:'冲虎（甲寅）煞南',
+  pengzu:'庚不经络织机虚张　申不安床鬼祟入房',luck:'110011010010'
+};
+const branches='子丑寅卯辰巳午未申酉戌亥';
+const lunarDate=`农历 ${almanac.year}年 ${almanac.date}`;
+// 同 ET700 的 HourToShichen，23 点和次日 0 点同属子时。
+const periodIndex=hour=>Math.floor((hour+1)/2)%12;
+const periodName=index=>branches[index]+'时';
+const hourLabel=hour=>String((hour+24)%24).padStart(2,'0')+':00';
+function periodRange(index){
+  return hourLabel(index*2-1)+' – '+hourLabel(index*2+1);
+}
+function almanacView(t,meteo,period){
+  const {ink,muted,card,alt,r,line,colors,bg}=t;
+  const [accent,second,third]=colors;
+  const rect=(x,y,w,h,fill)=>box(x,y,w,h,r,fill,t===themes.A?'none':line);
+  const label=(x,y,name)=>txt(x,y,16,name,muted,500);
+  const border=path('M340 157H758 M340 246H758',line,1);
+  const detail=(y,name,value)=>label(340,y,name)+txt(399,y,17,value,ink,500);
+  const taboo=(y,name,value,color)=>box(339,y-23,32,30,9,alt)+mid(355,y-2,18,name,color,650)+txt(390,y-2,18,value,ink,520);
+
+  // 左侧保留大字号日期和当前时辰。倒计时下方紧接当日气象。
+  let out=rect(20,48,278,315,alt)+mid(159,91,20,'2026 年 12 月　星期六',ink,530);
+  out+=txt(159,201,110,'12',accent,600,'middle','class="num"')+mid(159,248,19,lunarDate,ink,520);
+  out+=path('M42 271H276',line,1)+`<g data-block="period">`+
+    txt(44,327,31,periodName(period),accent,620)+txt(272,307,15,'当前时辰',muted,500,'end')+
+    txt(272,335,18,periodRange(period),ink,520,'end')+'</g>';
+  out+=rect(314,48,466,315,card)+txt(340,85,22,'距「冬至」还有 10 天',ink,560);
+  out+=txt(756,84,16,'今日大历',accent,560,'end');
+  out+=`<g data-block="day-weather">`+weather(t,337,100,44)+txt(389,134,30,meteo.now,ink,530)+
+    txt(495,116,16,`宁波 · ${s.weather}`,ink,500)+txt(495,141,15,meteo.range,muted)+
+    txt(755,116,15,meteo.humidity,muted,400,'end')+txt(755,141,15,meteo.wind,muted,400,'end')+'</g>';
+  out+=border+taboo(191,'宜',almanac.yi,accent)+taboo(231,'忌',almanac.ji,third);
+  out+=detail(278,'干支',`${almanac.month}月　${almanac.day}日`)+label(606,278,'纳音')+txt(665,278,17,almanac.nayin,ink,500);
+  out+=detail(311,'冲煞',almanac.chongsha)+detail(344,'彭祖',almanac.pengzu);
+
+  // 十二时辰按子至亥排列，选中项同时使用底色和粗体标记。
+  for(let i=0;i<12;i++){
+    const x=20+64*i,active=i===period,lucky=almanac.luck[i]==='1';
+    out+=`<g data-period="${i}"${active?' aria-current="time"':''}>`+
+      box(x,380,56,80,Math.min(14,r),active?accent:card,active?'none':line)+
+      mid(x+28,413,18,periodName(i),active?bg:ink,active?650:500)+
+      mid(x+28,444,16,lucky?'吉':'凶',active?bg:lucky?second:muted,active?650:500)+'</g>';
+  }
+  return out;
+}
 function renderScreen(dev,key,page,stage=1){
   const t=themes[key],pico=dev.pico,h=previewHost(dev),[w,height]=pico?[128,160]:[800,480];
   const {ink,muted,colors,card,alt,line,r,bg}=t;
   const [c1,c2,c3,c4]=colors;
   const num=key==='B'||key==='C'?'serif':'num';
   const face=(x,y,z,value,c=ink,wgt=450,extra='')=>txt(x,y,z,value,c,wgt,'start',`class="${num}" ${extra}`);
-  const stampNow=clock();
+  const stampNow=clock(),period=periodIndex(Number(stampNow.slice(0,2)));
   const meteo=climate(stampNow),degree=meteo.now,hl=pico&&meteo.pending?'等待同步':meteo.range;
   let out=box(0,0,w,height,0,bg);
   const panel=(x,y,a,b,col=card)=>box(x,y,a,b,pico?Math.min(9,r):r,col,key==='A'?'none':line);
@@ -477,9 +528,11 @@ function renderScreen(dev,key,page,stage=1){
       out+=txt(55,264,20,'03   返回伴侣，完成配对',muted,500);
       out+=txt(55,364,18,'设备  '+dev.id,muted)+txt(55,401,18,'演示配对码   628391',c1,600);
       out+=code(dev,stage,492,113,8)+mid(608,383,16,stage===1?'热点码 · 演示':'网页码 · 演示',muted);
-    }else if(['day','week','month'].includes(page)){
+    }else if(page==='day'){
+      out+=almanacView(t,meteo,period);
+    }else if(page==='week'||page==='month'){
       out+=txt(23,86,28,'2026 年 12 月',ink,600);
-      const heading={month:'月历',week:'本周历 · 宁波',day:'今日大历'};
+      const heading={month:'月历',week:'本周历 · 宁波'};
       out+=txt(777,84,19,heading[page],c1,540,'end');
       if(page==='month'){
         out+=panel(20,108,760,348);
@@ -499,13 +552,6 @@ function renderScreen(dev,key,page,stage=1){
           out+=path(`M${x+16} 263h68`,line,1)+weather(t,cx-20,275,40,sky)+mid(cx,342,16,sky,ink,520);
           out+=mid(cx,385,18,'↑ '+high,ink,560)+mid(cx,420,17,'↓ '+low,muted,500)+'</g>';
         });
-      }else{
-        out+=panel(20,108,351,348,alt)+mid(195,276,157,'12',c1,520)+mid(195,352,24,'星期六',ink)+mid(195,399,17,'十一月初四 · 丙午年',muted);
-        out+=panel(391,108,389,348)+txt(417,157,23,'距「冬至」还有 10 天',ink,560);
-        out+=`<g data-block="day-weather">`+weather(t,413,187,57)+face(480,230,36,degree);
-        out+=txt(750,208,18,`宁波 · ${s.weather}`,ink,500,'end')+txt(750,237,16,hl,muted,400,'end');
-        out+=txt(417,286,16,meteo.humidity,muted)+txt(750,286,16,meteo.wind,muted,400,'end')+'</g>';
-        out+=path('M417 315H753',line,1)+txt(417,367,20,'宜    出行  会友  读书',c1)+txt(417,415,20,'忌    熬夜  久坐',c2);
       }
     }else if(page==='monitor'&&h){
       for(let i=0;i<4;i++)out+=infoCard(i,20+i%2*389,51+Math.floor(i/2)*210,371,195);
@@ -516,7 +562,9 @@ function renderScreen(dev,key,page,stage=1){
         face(x,y,size,stampNow.slice(0,5),key==='C'?c1:ink,380,'data-tick="hm"')+
         face(secondsX,y-size*.43,Math.round(size*.34),stampNow.slice(-2),muted,400,'data-tick="sec"'));
       const phase=(x,y,size)=>module('moon',moon(t,x,y,size)+txt(x+size+6,y+size*.63,16,'峨眉月',c2,550));
-      const today='12月12日  星期六',lunar='农历十一月初四';
+      const today='12月12日  星期六',lunar=lunarDate+' · '+periodName(period);
+      const lunarRow=(x,y,size)=>module('lunar',txt(x-72,y,size,lunarDate,ink,500,'end')+
+        box(x-56,y-23,56,32,11,alt)+mid(x-28,y+1,17,periodName(period),c1,600));
       const quote='行到水穷处，坐看云起时。';
       const saying=(x,y,width)=>module('quote',
         box(x,y-17,4,21,2,c1)+txt(x+15,y,15,'每日一言',c1,550)+
@@ -546,7 +594,7 @@ function renderScreen(dev,key,page,stage=1){
       if(rail&&h){
         // 纵排方案将监控固定在右侧，左侧的时间、天气和一言沿同一条阅读线排列。
         out+=time(20,124,90,257)+phase(365,65,58);
-        out+=txt(26,164,19,today,ink,510)+txt(483,164,17,lunar,muted,400,'end');
+        out+=txt(26,164,19,today,ink,510)+lunarRow(484,164,17);
         out+=panel(20,188,467,184)+current(37,202,430)+path('M38 266H469',line,1);
         out+=forecast(28,283,451)+saying(26,424,454);
         metrics.forEach(([name,val,unit,detail],i)=>{
@@ -556,14 +604,14 @@ function renderScreen(dev,key,page,stage=1){
             chart(h,644,y+18,120,41,i,color,val==null)+txt(521,y+82,14,detail,muted));
         });
       }else if(h){
-        out+=time(19,131,94,266)+txt(26,172,19,today,ink,550)+txt(203,172,16,lunar,muted);
-        out+=phase(21,183,43)+txt(340,212,16,'距冬至 10 天',muted,450,'end');
+        out+=time(19,131,94,266)+txt(26,172,19,today,ink,550)+txt(340,172,16,'距冬至 10 天',muted,450,'end');
+        out+=module('lunar',txt(26,212,16,lunar,ink,500))+phase(242,183,42);
         out+=panel(362,47,418,179)+current(378,58,385)+path('M380 123H762',line,1);
         out+=forecast(370,137,402)+saying(26,262,747);
         for(let i=0;i<4;i++)out+=module('metric',infoCard(i,20+i*194,286,178,174));
       }else if(rail){
-        out+=time(20,160,111,310)+txt(27,209,23,today,ink,520);
-        out+=txt(27,253,19,lunar,muted)+phase(230,218,54);
+        out+=time(20,153,108,307)+txt(27,203,22,today,ink,520)+phase(252,168,51);
+        out+=module('lunar',txt(27,259,20,lunarDate,ink,500)+box(311,231,70,39,12,alt)+mid(346,258,20,periodName(period),c1,610));
         out+=path('M27 301H390',line,1)+module('quote',
           txt(27,345,16,'每日一言',c1,550)+txt(27,397,24,quote,ink,480)+txt(27,440,16,'唐 · 王维',muted));
         out+=panel(414,48,366,411)+module('current',weather(t,433,66,60)+face(503,112,42,degree)+
@@ -576,7 +624,7 @@ function renderScreen(dev,key,page,stage=1){
         }).join(''));
       }else{
         // 离线时将四块性能卡让给预报趋势，时钟和气象数据仍然各显示一次。
-        out+=time(17,133,107,304)+txt(26,185,20,today,ink,550)+txt(346,185,17,lunar,muted,400,'end');
+        out+=time(17,133,107,304)+txt(26,188,17,today,ink,550)+module('lunar',txt(357,188,15,`${almanac.year}年 ${almanac.date} · ${periodName(period)}`,muted,450,'end'));
         out+=panel(377,48,403,147)+current(393,62,369)+path('M396 126H760',line,1);
         out+=phase(392,132,52)+txt(755,166,17,'距冬至 10 天',muted,450,'end');
         out+=saying(26,237,747);
@@ -584,7 +632,9 @@ function renderScreen(dev,key,page,stage=1){
       }
     }
   }
-  return `<svg class="screen" role="img" aria-label="${dev.model} ${themeLabel(key)} ${pico?'128 × 160':'800 × 480'}" viewBox="0 0 ${w} ${height}" width="${w}" height="${height}">${out}</svg>`;
+  const followHour=!pico&&(['home','day'].includes(page)||(page==='monitor'&&!h));
+  const tick=followHour?` data-clock-hour="${stampNow.slice(0,2)}" data-theme="${key}"`:'';
+  return `<svg class="screen"${tick} role="img" aria-label="${dev.model} ${themeLabel(key)} ${pico?'128 × 160':'800 × 480'}" viewBox="0 0 ${w} ${height}" width="${w}" height="${height}">${out}</svg>`;
 }
 
 // 伴侣的应用外观与设备正在显示的主题互不影响。
@@ -625,7 +675,12 @@ function subTabs(){
 const layouts={clock:'① 底部横排',rail:'② 右侧纵排'};
 function layoutControls(){
   if(d().pico)return '';
-  if(s.page!=='home')return s.previewOffline?btn('simulate','恢复主机','','link'):'';
+  if(s.page!=='home'){
+    const restore=s.previewOffline?btn('simulate','恢复主机','','link'):'';
+    if(s.page!=='day')return restore;
+    const hours=Object.fromEntries(Array.from({length:24},(_,i)=>[i,hourLabel(i)+' · '+periodName(periodIndex(i))]));
+    return restore+select('demoHour',{'':'时辰随钟',...hours},s.demoHour,'模拟时辰');
+  }
   const connected=hostOf(d());
   const state=!yes()?'设备离线':!connected?'主机离线':s.previewOffline?'恢复主机':'模拟主机离线';
   return `<div class="row wrap layout-options" title="按 Shift 和方向键切换布局">${tabs(layouts,s.layout,'layout')}
@@ -783,6 +838,7 @@ function updateUrl(){
     url.searchParams.set('page',s.page);
     if(!d().pico){
       url.searchParams.set('layout',s.layout);
+      if(s.demoHour!=='')url.searchParams.set('hour',s.demoHour);
       if(s.previewOffline)url.searchParams.set('host','off');
     }
     if(s.weather!=='多云')url.searchParams.set('weather',s.weather);
@@ -1000,7 +1056,7 @@ function action(value){
     case 'help':
       popup('评审指南',`<p>这是离线交互原型。所有数据都是样例，操作只在当前页面生效。</p>
         <p><b>主题</b>　切换顶部设备，用底部按钮或左右键在监控、预览和对比之间切换。选择主题后点击「应用到设备」模拟保存。</p>
-        <p><b>ET700 主页</b>　用 Shift 加左右键切换两种布局。点击「模拟主机离线」查看时钟天气，使用「日历」切到今日大历或本周历。</p>
+        <p><b>ET700 主页</b>　用 Shift 加左右键切换两种布局。点击「模拟主机离线」查看时钟天气，使用「日历」切到今日大历或本周历。在今日大历可模拟不同时辰，选择「时辰随钟」恢复预览时钟。</p>
         <p><b>设备</b>　在「我的设备」模拟重连和地址变化。「主机管理」可模拟掉线、拖动优先级和切换显卡。</p>
         <p><b>配网</b>　点击「添加设备」查看首次配网，或在「网络配网」模拟换网和失败回滚。仅使用演示码。</p>`,
         btn('close','知道了','','primary'));break;
@@ -1014,6 +1070,7 @@ document.addEventListener('change',event=>{
   const el=event.target,id=Number(el.value);
   switch(el.dataset.set){
     case 'device':s.device=id;s.previewOffline=false;resetPreview();updateUrl();break;
+    case 'demoHour':s.demoHour=el.value;updateUrl();break;
     case 'weather':s.weather=el.value;updateUrl();break;
     case 'hostTab':s.hostTab=id;break;
     case 'manual':d().manual=id;break;
@@ -1079,16 +1136,22 @@ function advanceSample(){
   }
 }
 setInterval(advanceSample,2500);
-// 走钟只改数字，保持截图时间与预览实例分离。
-setInterval(()=>{
+// 每秒更新数字，跨整点再更新时辰与预报。弹窗中的单帧保持冻结。
+function refreshClock(){
   if(document.hidden||modal.open)return;
   const now=clock();
+  for(const svg of $$('.screen[data-clock-hour]')){
+    if(svg.dataset.clockHour===now.slice(0,2))continue;
+    svg.outerHTML=renderScreen(d(),svg.dataset.theme,s.page,s.qr);
+    if(s.route==='desk')setBrightness();
+  }
   $$('[data-tick]').forEach(el=>{
     const t=el.dataset.tick;
     const value=t==='hm'?now.slice(0,5):t==='sec'?now.slice(-2):now;
     if(el.textContent!==value)el.textContent=value;
   });
-},1000);
+}
+setInterval(refreshClock,1000);
 render();
 </script>
 </body>
