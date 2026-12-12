@@ -6,6 +6,14 @@
 
 #include "core/calendar_engine.h"
 
+/** 大陆统一作息。调休表覆盖范围与 calendar_engine.c 的 ResolveLegalHoliday 保持一致。 */
+static const char* WorkStatus(const UpCalendarDay* day) {
+  if (day->year < 2001 || day->year > 2027) return "—";
+  if (day->holiday_badge == UP_HOLIDAY_WORK) return "班";
+  if (day->holiday_badge == UP_HOLIDAY_REST) return "休";
+  return day->weekday <= 5 ? "班" : "休";
+}
+
 int main(void) {
   int year, month, day;
   while (scanf("%d-%d-%d", &year, &month, &day) == 3) {
@@ -16,7 +24,7 @@ int main(void) {
            d.month_ganzhi, d.day_ganzhi, d.yi_text, d.ji_text, d.nayin,
            d.chongsha, d.pengzu, d.next_term_name, d.next_term_days);
     for (int i = 0; i < 12; ++i) putchar(d.shichen_ji[i] ? '1' : '0');
-    putchar('\n');
+    printf("\t%s\n", WorkStatus(&d));
   }
   return ferror(stdin) || ferror(stdout);
 }

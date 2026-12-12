@@ -35,6 +35,21 @@ class CalendarTest(unittest.TestCase):
         feb = preview.calendar_view(self.exe, dt.date(2028, 2, 29))
         self.assertEqual(len(feb["lunarDates"]), 29)
 
+    def test_mainland_work_status(self):
+        """以北京时间的公历日期为准，调休安排优先于周一至周五规则。"""
+        cases = {
+            "2026-12-11": "班", "2026-12-12": "休",  # 普通周五、周六
+            "2026-10-01": "休", "2026-10-10": "班",  # 国庆放假及周六补班
+            "2026-12-31": "班", "2027-01-01": "休",  # 跨年后切换
+            "2027-01-31": "班", "2027-02-12": "休",  # 周日补班、春节假期
+            "2027-02-14": "班", "2027-09-15": "休",  # 补班、周三中秋
+            "2028-01-03": "—",  # 超出当前调休表，不猜测
+        }
+        for date, expected in cases.items():
+            with self.subTest(date=date):
+                view = preview.calendar_view(self.exe, dt.date.fromisoformat(date))
+                self.assertEqual(view["workStatus"], expected)
+
     def test_cross_year(self):
         cal = preview.calendar_view(self.exe, dt.date(2027, 1, 1))
         self.assertEqual([day for day, _ in cal["week"]],

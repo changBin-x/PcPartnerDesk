@@ -72,12 +72,13 @@ def calendar_view(exe: pathlib.Path, today: dt.date) -> dict:
         [exe], input="".join(f"{date}\n" for date in dates),
         capture_output=True, encoding="utf-8", check=True, timeout=3)
     keys = ("year zodiac lunarMonth lunarDay month day yi ji nayin "
-            "chongsha pengzu term daysUntil luck").split()
+            "chongsha pengzu term daysUntil luck workStatus").split()
     items = {date: dict(zip(keys, line.split("\t"), strict=True))
              for date, line in zip(dates, result.stdout.splitlines(),
                                    strict=True)}
     lunar = [items[d]["lunarMonth"] + items[d]["lunarDay"] for d in month]
     almanac = items[today]
+    work_status = almanac.pop("workStatus")
     almanac["date"] = lunar[today.day - 1]
     almanac["yi"] = almanac["yi"] or "诸事皆宜"
     almanac["ji"] = almanac["ji"] or "诸事不忌"
@@ -85,7 +86,7 @@ def calendar_view(exe: pathlib.Path, today: dt.date) -> dict:
         "year": today.year, "month": today.month, "day": today.day,
         "weekday": today.weekday(), "first": first, "lunarDates": lunar,
         "week": [[d.day, items[d]["lunarDay"]] for d in week],
-        "almanac": almanac,
+        "almanac": almanac, "workStatus": work_status,
     }
 
 

@@ -537,7 +537,7 @@ const almanac={
   pengzu:'庚不经络织机虚张　申不安床鬼祟入房',luck:'110011010010'
 };
 const branches='子丑寅卯辰巳午未申酉戌亥';
-const demoCalendar={year:2026,month:12,day:previewDay,weekday:5,first:1,lunarDates,almanac,
+const demoCalendar={year:2026,month:12,day:previewDay,weekday:5,workStatus:'休',first:1,lunarDates,almanac,
   week:lunarDates.slice(6,13).map((entry,i)=>[7+i,entry.slice(-2)])};
 const dayName=cal=>'星期'+'一二三四五六日'[cal.weekday];
 const monthName=cal=>`${cal.year} 年 ${cal.month} 月`;
@@ -662,9 +662,23 @@ function renderScreen(dev,key,page,stage=1){
       for(let i=0;i<4;i++)out+=infoCard(i,20+i%2*389,51+Math.floor(i/2)*210,371,195);
     }else{
       const module=(name,body)=>`<g data-block="${name}">${body}</g>`;
-      const time=(x,y,size,secondsX)=>module('clock',
-        face(x,y,size,stampNow.slice(0,5),key==='C'?c1:ink,380,'data-tick="hm"')+
-        face(secondsX,y-size*.43,Math.round(size*.34),stampNow.slice(-2),muted,400,'data-tick="sec"'));
+      const time=(x,y,size,secondsX)=>{
+        // 秒数和班休标记共用一条竖直中线，主机上下线时随时钟一起缩放。
+        const secSize=Math.round(size*.34),cx=secondsX+Math.round(secSize/2);
+        const label=cal.workStatus??'—';
+        const restColor=key==='D'?t.colors[3]:key==='C'?c2:c1;
+        const workColor=key==='D'||key==='C'?c1:t.colors[3];
+        const color=label==='休'?restColor:label==='班'?workColor:muted;
+        const desc=label==='班'?'今日上班':label==='休'?'今日休息':'当年调休表未更新';
+        const height=Math.round(size*.30),font=Math.round(size*.20);
+        const badge=`<g data-work-status="${esc(label)}" role="img" aria-label="${desc}">
+          <title>${desc} · 中国大陆统一放假调休安排</title>
+          <g opacity="${key==='D' ? .16 : .10}">${box(cx-secSize/2,y-height,secSize,height,key==='B'?5:9,color)}</g>
+          ${mid(cx,y-height/2+font*.36,font,label,color,650)}</g>`;
+        return module('clock',
+          face(x,y,size,stampNow.slice(0,5),key==='C'?c1:ink,380,'data-tick="hm"')+
+          txt(cx,y-size*.43,secSize,stampNow.slice(-2),muted,400,'middle',`class="${num}" data-tick="sec"`)+badge);
+      };
       const moonToday=moonPhase(almanac.date);
       const phase=(x,y,size)=>module('moon',moon(t,x,y,size,moonToday.index)+txt(x+size+6,y+size*.63,16,moonToday.name,c2,550));
       const [quote,poet]=poemForDay(cal.day,cal.year,cal.month);
