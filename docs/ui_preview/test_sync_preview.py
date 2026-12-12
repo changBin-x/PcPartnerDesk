@@ -49,7 +49,7 @@ class SyncTest(unittest.TestCase):
 
     def test_time_fallback(self):
         svc = preview.Preview(None)
-        svc.next_weather = float("inf")
+        svc.next_weather["ningbo"] = float("inf")
         with mock.patch.object(preview, "_read_ntp",
                                side_effect=[TimeoutError(), self.now.timestamp()]):
             svc.lock.acquire()
@@ -75,22 +75,28 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(weather._wind(359, 3.4), "北风3级")
         self.assertEqual(weather._temp(-12.1), "-12℃")
 
-    def test_domestic_adapter_and_midnight(self):
-        # 按和风天气 v1 响应字段构造样例。绝不使用真实凭据。
-        current = {"validTime": "2026-12-12T14:30Z",
-                   "temperature": {"value": 13}, "humidity": 0.73,
-                   "condition": {"code": "101"},
-                   "wind": {"direction": {"degree": 50},
-                            "speed": {"value": 2, "unit": "m/s"}}}
-        hours = [{"forecastTime": f"2026-12-12T{h}:00Z",
-                  "temperature": {"value": h}, "condition": {"code": "104"}}
-                 for h in range(15, 21)]
-        days = [{"daytime": {"forecastStartTime": "2026-12-11T22:00Z",
-                             "condition": {"code": "305"}},
-                 "temperatureMax": {"value": 17}, "temperatureMin": {"value": 4}}]
-        responses = [current, {"hours": hours}, {"days": days}]
-        with mock.patch.object(weather, "_get", side_effect=responses):
-            wx = weather._qweather("sample.qweatherapi.com", "test")
+    def test_city_forecast_and_midnight(self):
+        times = [weather._hour_key(self.now, i) for i in range(9)]
+        response = {
+            "utc_offset_seconds": 28800,
+            "current": {"time": "2026-12-12T22:30", "temperature_2m": 13,
+                        "weather_code": 1, "relative_humidity_2m": 73,
+                        "wind_direction_10m": 50, "wind_speed_10m": 7.2},
+            "hourly": {"time": times, "temperature_2m": list(range(14, 23)),
+                       "weather_code": [3] * 9},
+            "daily": {"time": ["2026-12-12"], "weather_code": [61],
+                      "temperature_2m_max": [17], "temperature_2m_min": [4]},
+        }
+        with mock.patch.object(weather, "_get", return_value=response) as get:
+            wx = weather.fetch_weather(self.now, "lhasa")
+            host, path = get.call_args.args
+            self.assertEqual(host, "api.open-meteo.com")
+            self.assertIn("latitude=29.65", path)
+            self.assertIn("longitude=91.13", path)
+            self.assertIn("forecast_hours=9", path)
+            self.assertNotIn("key", path.lower())
+            response["utc_offset_seconds"] = 0
+            self.assertIsNone(weather.fetch_weather(self.now, "lhasa"))
         view = weather.weather_view(wx, self.now)
         self.assertEqual(view["humidity"], "湿度 73%")
         self.assertEqual(view["wind"], "东北风2级")
@@ -102,26 +108,44 @@ class SyncTest(unittest.TestCase):
         self.assertTrue(late["pending"])
         self.assertEqual(late["now"], "--℃")
 
-    def test_provider_switch(self):
-        data = {
-            "observed": self.now, "humidity": 95,
-            "daily": {"2026-12-12": ("雨", "16℃", "11℃")},
-            "hourly": {weather._hour_key(self.now, i): ("雨", "13℃")
-                       for i in range(1, 7)},
-        }
-        with (mock.patch.dict(weather.os.environ, {
-                "QWEATHER_API_HOST": "sample.qweatherapi.com",
-                "QWEATHER_API_KEY": "test"}),
-              mock.patch.object(weather, "_qweather", side_effect=TimeoutError),
-              mock.patch.object(weather, "_open_meteo", return_value=data)):
-            self.assertIs(weather.fetch_weather(self.now), data)
-            data["hourly"].clear()
-            self.assertIsNone(weather.fetch_weather(self.now))
+    def test_expired_or_incomplete_forecast(self):
+        wx = {"observed": self.now, "humidity": 95,
+              "daily": {"2026-12-12": ("雨", "16℃", "11℃")},
+              "hourly": {}}
+        with mock.patch.object(weather, "_open_meteo", return_value=wx):
+            self.assertIsNone(weather.fetch_weather(self.now, "ningbo"))
+            wx["hourly"] = {weather._hour_key(self.now, i): ("雨", "13℃")
+                            for i in range(1, 7)}
+            wx["observed"] -= dt.timedelta(hours=3)
+            self.assertIsNone(weather.fetch_weather(self.now, "ningbo"))
 
-    def test_unknown_host_and_no_forecast(self):
+    @mock.patch.object(preview, "calendar_view", return_value={})
+    def test_city_cache_isolation(self, _calendar):
+        svc = preview.Preview(None)
+        svc.next_time = float("inf")
+        wx = {"observed": svc.now(), "sky": "晴", "now": "15℃",
+              "humidity": 66, "wind": "东风2级", "source": "Open-Meteo"}
+        with mock.patch.object(weather, "fetch_weather",
+                               side_effect=[wx, None, None]):
+            for city in ("ningbo", "lhasa", "ningbo"):
+                svc.next_weather[city] = 0
+                svc.lock.acquire()
+                svc._refresh(city)
+        sample = svc.snapshot()
+        self.assertEqual(sample["location"]["source"], "示例城市")
+        self.assertEqual(sample["weather"]["now"], "15℃")
+        self.assertTrue(sample["cached"])
+        other = svc.snapshot("lhasa")
+        self.assertEqual(other["location"]["source"], "手动选城")
+        self.assertEqual(other["weather"]["city"], "拉萨")
+        self.assertTrue(other["weather"]["pending"])
+        self.assertFalse(other["cached"])
+        self.assertEqual(other["weather"]["now"], "--℃")
+
+    def test_unknown_city_and_no_forecast(self):
         with mock.patch.object(weather, "_get") as request:
             with self.assertRaises(ValueError):
-                weather._qweather("invalid.example.org", "test")
+                preview.Preview(None).snapshot("unknown")
             request.assert_not_called()
         view = weather.weather_view(None, self.now)
         self.assertTrue(view["pending"])

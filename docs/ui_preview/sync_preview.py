@@ -19,6 +19,10 @@ import weather_preview as weather
 
 HERE = pathlib.Path(__file__).resolve().parent
 ET_SRC = HERE.parents[2] / "UsefulPanel/device/src"
+PAGES = {
+    "/": HERE / "index.html", "/index.html": HERE / "index.html",
+    "/et700.html": ET_SRC.parents[1] / "docs/ui_preview/et700_ui_preview.html",
+}
 NTP_SERVERS = ("ntp.aliyun.com", "ntp.tencent.com")
 NTP_EPOCH = 2208988800
 PORT = 18731
@@ -91,9 +95,9 @@ class Preview:
     def __init__(self, exe: pathlib.Path):
         self.exe = exe
         self.anchor = None
-        self.wx = None
-        self.cached = False
-        self.next_time = self.next_weather = 0.0
+        self.forecasts = {}
+        self.next_weather = {}
+        self.next_time = 0.0
         self.lock = threading.Lock()
 
     def now(self) -> dt.datetime:
@@ -101,7 +105,7 @@ class Preview:
         seconds = self.anchor[0] + time.monotonic() if self.anchor else time.time()
         return dt.datetime.fromtimestamp(seconds, weather.CHINA)
 
-    def _refresh(self):
+    def _refresh(self, city="ningbo"):
         try:
             if time.monotonic() >= self.next_time:
                 for host in NTP_SERVERS:
@@ -115,28 +119,35 @@ class Preview:
                     self.next_time = time.monotonic() + 300
                     if self.anchor:
                         self.anchor = (self.anchor[0], "上次校时续走")
-            if time.monotonic() >= self.next_weather:
-                data = weather.fetch_weather(self.now())
-                if data:
-                    self.wx = data
-                self.cached = not data
-                self.next_weather = time.monotonic() + (900 if data else 180)
+            if time.monotonic() >= self.next_weather.get(city, 0):
+                data = weather.fetch_weather(self.now(), city)
+                last, _ = self.forecasts.get(city, (None, False))
+                self.forecasts[city] = (data or last, not data)
+                self.next_weather[city] = time.monotonic() + (900 if data else 180)
         finally:
             self.lock.release()
 
-    def snapshot(self) -> dict:
-        """先返回可用内容，在后台对时并更新天气，失败不阻塞设备预览。"""
-        due = min(self.next_time, self.next_weather)
+    def snapshot(self, selected: str | None = None) -> dict:
+        """各城市分别缓存，共用授时。上游请求在后台执行，切城后不复用异地天气。"""
+        city = selected or "ningbo"
+        if city not in weather.CITIES:
+            raise ValueError("不支持的预览城市")
+        due = min(self.next_time, self.next_weather.get(city, 0))
         if time.monotonic() >= due and self.lock.acquire(blocking=False):
-            threading.Thread(target=self._refresh, daemon=True).start()
+            threading.Thread(target=self._refresh, args=(city,), daemon=True).start()
         now = self.now()
-        wx = weather.weather_view(self.wx, now)
+        forecast, cached = self.forecasts.get(city, (None, False))
+        wx = weather.weather_view(forecast, now)
+        wx["city"] = weather.CITIES[city][0]
         return {
+            "location": {"id": city, "city": wx["city"],
+                         "source": "手动选城" if selected else "示例城市"},
+            "cities": {key: item[0] for key, item in weather.CITIES.items()},
             "epoch": round(now.timestamp() * 1000),
             "timeSource": self.anchor[1] if self.anchor else "主机时间 · 未校时",
             "calendar": calendar_view(self.exe, now.date()),
-            "weather": wx, "cached": self.cached and not wx["pending"],
-            "refreshing": self.lock.locked(),
+            "weather": wx, "cached": cached and not wx["pending"],
+            "refreshing": self.lock.locked() or time.monotonic() >= due,
         }
 
 
@@ -148,16 +159,22 @@ class PreviewHandler(http.server.BaseHTTPRequestHandler):
         if self.headers.get("Host") != f"127.0.0.1:{PORT}":
             self.send_error(403)
             return
-        path = urllib.parse.urlsplit(self.path).path
-        if path not in ("/", "/index.html", "/snapshot.json"):
+        url = urllib.parse.urlsplit(self.path)
+        path = url.path
+        if path != "/snapshot.json" and (path not in PAGES or not PAGES[path].is_file()):
             self.send_error(404)
             return
-        state = self.server.preview.snapshot()
+        try:
+            query = urllib.parse.parse_qs(url.query, max_num_fields=32)
+            state = self.server.preview.snapshot(query.get("city", [None])[0])
+        except ValueError:
+            self.send_error(400)
+            return
         value = json.dumps(state, allow_nan=False).replace("<", "\\u003c")
         if path == "/snapshot.json":
             body, mime = value, "application/json"
         else:
-            html = (HERE / "index.html").read_text(encoding="utf-8")
+            html = PAGES[path].read_text(encoding="utf-8")
             html = html.replace("default-src 'none';",
                                 "default-src 'none'; connect-src 'self';")
             body = html.replace("let live=null;", f"let live={value};")

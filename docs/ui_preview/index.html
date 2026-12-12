@@ -135,6 +135,15 @@ option{background:var(--panel)}
 .list>div+div,.list>label+label{border-top:1px solid var(--line)}
 .field{padding:14px 0;flex-wrap:wrap}
 .field h3{margin-bottom:3px}
+.contacts{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:22px;row-gap:10px;align-items:baseline}
+.contacts dt{color:var(--sub)}
+.contacts dd{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.contacts a,#sync-status a,dialog p a,p.muted a{color:var(--active);text-underline-offset:3px}
+#sync-status{white-space:nowrap}
+@media(max-width:900px){#sync-status .clock-source{display:none}}
+@media(max-width:640px){.brandbar #sync-status{display:none}}
+.contacts .address{user-select:all}
+@media(max-width:520px){.contacts{grid-template-columns:minmax(0,1fr);row-gap:3px}.contacts dd+dt{margin-top:9px}}
 .field:last-child{padding-bottom:2px}
 .field input[type=checkbox]{appearance:none;position:relative;border:1px solid var(--muted);width:40px;height:22px;border-radius:20px;cursor:pointer}
 .field input[type=checkbox]:checked{background:var(--primary);border-color:var(--primary)}
@@ -360,29 +369,38 @@ function weather(t,x,y,size,k=live?.weather.sky??s.weather){
 }
 // 双击打开时始终使用离线样例。仅回环服务注入联网快照，浏览器不接触外部服务或密钥。
 let live=null;
+let selectedCity=live?.location.source==='手动选城'?live.location.id:'';
+let syncTimer,syncGeneration=0;
 let clockBase=performance.now();
 let interrupted=false;
 function syncCaption(){
   if(!live)return '交互预览 · 模拟数据';
   const wx=live.weather;
   const state=interrupted?'服务中断，显示上次快照':live.timeSource;
-  return `北京时间 · ${esc(state)}　${esc(wx.source)} ${esc(wx.at)}${live.cached?' · 缓存':''}　设备模拟`;
+  const source=wx.source==='Open-Meteo'?'<a href="https://open-meteo.com/" rel="noreferrer" target="_blank">Open-Meteo</a>':esc(wx.source);
+  const clockLabel=interrupted?esc(state):'<span class="clock-source">北京时间 · '+esc(state)+'</span>';
+  return [clockLabel,esc(live.location.source)+' · '+esc(wx.city),source+' '+esc(wx.at)+(live.cached?' · 缓存':''),'设备模拟'].join('　');
 }
 async function syncSnapshot(){
   if(!live)return;
+  const generation=++syncGeneration;
+  clearTimeout(syncTimer);
   if(document.hidden||modal.open){
-    setTimeout(syncSnapshot,3000);
+    syncTimer=setTimeout(syncSnapshot,3000);
     return;
   }
   let data;
   try{
-    const response=await fetch('/snapshot.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    const path=selectedCity?'/snapshot.json?city='+encodeURIComponent(selectedCity):'/snapshot.json';
+    const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(5000)});
     if(response.ok)data=await response.json();
   }catch(error){
     if(!(error instanceof TypeError||error.name==='TimeoutError'||error instanceof SyntaxError))throw error;
   }
+  // 城市连续切换时丢弃迟到的响应，防止旧城市覆盖新选择。
+  if(generation!==syncGeneration)return;
   if(data){
-    const changed=interrupted||data.timeSource!==live.timeSource||data.cached!==live.cached||
+    const changed=interrupted||data.location.source!==live.location.source||data.timeSource!==live.timeSource||data.cached!==live.cached||
       JSON.stringify(data.calendar)!==JSON.stringify(live.calendar)||
       JSON.stringify(data.weather)!==JSON.stringify(live.weather);
     live=data;
@@ -393,7 +411,7 @@ async function syncSnapshot(){
   const status=$('#sync-status');
   if(status)status.innerHTML=syncCaption();
   const seconds=60-Math.floor((live.epoch+performance.now()-clockBase)/1000)%60;
-  setTimeout(syncSnapshot,interrupted?15000:live.refreshing?2500:seconds*1000+100);
+  syncTimer=setTimeout(syncSnapshot,interrupted?15000:live.refreshing?2500:seconds*1000+100);
 }
 const sessionStart=Date.now();
 function clock(){
@@ -435,6 +453,7 @@ function readings(h){
   ];
 }
 // 日期、天气、月相和一言均为同一个演示日的样例。当前实况和预报以不同时间点呈现。
+const cityName=wx=>wx.city??'宁波';
 function climate(stamp){
   if(live)return live.weather;
   const pending=s.weather==='同步中', freezing=s.weather==='雪';
@@ -548,7 +567,7 @@ function almanacView(t,meteo,period,cal,lunarDate){
   out+=rect(314,48,466,315,card)+txt(340,85,22,`距「${almanac.term}」还有 ${almanac.daysUntil} 天`,ink,560);
   out+=txt(756,84,16,'今日大历',accent,560,'end');
   out+=`<g data-block="day-weather">`+weather(t,337,100,44)+txt(389,134,30,meteo.now,ink,530)+
-    txt(495,116,16,`宁波 · ${meteo.sky??s.weather}`,ink,500)+txt(495,141,15,meteo.range,muted)+
+    txt(495,116,16,`${cityName(meteo)} · ${meteo.sky??s.weather}`,ink,500)+txt(495,141,15,meteo.range,muted)+
     txt(755,116,15,meteo.humidity,muted,400,'end')+txt(755,141,15,meteo.wind,muted,400,'end')+'</g>';
   out+=border+taboo(191,'宜',almanac.yi,accent)+taboo(231,'忌',almanac.ji,third);
   out+=detail(278,'干支',`${almanac.month}月　${almanac.day}日`)+label(606,278,'纳音')+txt(665,278,17,almanac.nayin,ink,500);
@@ -587,7 +606,7 @@ function renderScreen(dev,key,page,stage=1){
       out+=panel(3,17,122,59)+mid(64,39,20,stampNow,ink,560).replace('<text ','<text data-tick="full" ');
       out+=mid(64,53,9,today,c1)+mid(64,67,8,'农历'+almanac.date,muted);
       out+=panel(3,81,122,75,alt)+weather(t,11,90,30)+mid(82,111,18,degree,ink,550);
-      out+=mid(64,130,10,(meteo.sky??s.weather)+' · 宁波',c1,550)+mid(64,146,9,hl,muted);
+      out+=mid(64,130,10,(meteo.sky??s.weather)+' · '+cityName(meteo),c1,550)+mid(64,146,9,hl,muted);
     }else{
       out+=txt(5,12,8,'↑ '+h.tx+' M',c1,600)+txt(54,12,8,'↓ '+h.rx+' M',c2,600);
       for(let i=0;i<4;i++)out+=box(111+i*4,10-i*2.3,2.3,3+i*2.3,1,ink);
@@ -601,8 +620,8 @@ function renderScreen(dev,key,page,stage=1){
       });
     }
   }else{
-    out+=circle(26,23,5,h?'#27bc79':muted)+txt(41,29,15,dev.online?`${h?h.name+'  ·  '+h.os:'主机离线'}   ·   Wi-Fi 已连接`:'设备离线 · 示例画面',muted,500);
-    const hint=page==='qr'?'卖点切码　｜　返回取消　｜　长按活动退出':'价签 · 监控　｜　卖点 · 日历　｜　长按活动 · 配网';
+    out+=circle(26,23,5,h?'#27bc79':muted)+txt(41,29,15,dev.online?`${h?h.name+'  ·  '+h.os:'主机离线'}   ·   Wi-Fi 已连接${live?.location?.source==='示例城市'?'   ·   示例城市':''}`:'设备离线 · 示例画面',muted,500);
+    const hint=page==='qr'?'卖点切码　｜　返回取消　｜　长按活动退出':'长按卖点 · 天气位置　｜　长按活动 · 配网';
     out+=txt(776,29,14,hint,muted,400,'end');
     const metrics=readings(h);
     const infoCard=(i,x,y,a,b)=>{
@@ -617,14 +636,14 @@ function renderScreen(dev,key,page,stage=1){
       out+=panel(21,55,758,402)+txt(55,115,29,'连接 Wi-Fi',ink,600);
       out+=txt(55,168,20,stage===1?'01   扫码连接设备热点':'01   已连接设备热点',stage===1?c1:muted,500);
       out+=txt(55,216,20,'02   打开配网页，选择网络',stage===2?c1:muted,500);
-      out+=txt(55,264,20,'03   返回伴侣，完成配对',muted,500);
-      out+=txt(55,364,18,'设备  '+dev.id,muted)+txt(55,401,18,'演示配对码   628391',c1,600);
+      out+=txt(55,264,20,'03   联网后自动同步时间和天气',muted,500);
+      out+=txt(55,364,18,'设备  '+dev.id,muted)+txt(55,401,18,'可选 · 演示配对码   628391',c1,600);
       out+=code(dev,stage,492,113,8)+mid(608,383,16,stage===1?'热点码 · 演示':'网页码 · 演示',muted);
     }else if(page==='day'){
       out+=almanacView(t,meteo,period,cal,lunarDate);
     }else if(page==='week'||page==='month'){
       out+=txt(23,86,28,monthName(cal),ink,600);
-      const heading={month:'月历',week:'本周历 · 宁波'};
+      const heading={month:'月历',week:'本周历 · '+cityName(meteo)};
       out+=txt(777,84,19,heading[page],c1,540,'end');
       if(page==='month'){
         out+=monthView(t,cal);
@@ -656,7 +675,7 @@ function renderScreen(dev,key,page,stage=1){
         txt(x+92,y,18,quote,ink,480)+txt(x+width,y,14,poet,muted,400,'end'));
       const current=(x,y,width)=>module('current',
         weather(t,x,y,52)+face(x+59,y+40,36,degree)+
-        txt(x+177,y+21,17,`宁波 · ${meteo.sky??s.weather}`,ink,530)+txt(x+177,y+46,15,hl,muted)+
+        txt(x+177,y+21,cityName(meteo).length>2?15:17,`${cityName(meteo)} · ${meteo.sky??s.weather}`,ink,530)+txt(x+177,y+46,15,hl,muted)+
         txt(x+width,y+21,15,meteo.wind,ink,480,'end')+txt(x+width,y+46,15,meteo.humidity,muted,400,'end'));
       const forecast=(x,y,width)=>{
         const step=width/6,cell=i=>x+step*(i+.5),size=28;
@@ -664,7 +683,7 @@ function renderScreen(dev,key,page,stage=1){
         meteo.hours.forEach(({label,sky,value},i)=>{
           const cx=cell(i);
           if(i)strip+=path(`M${x+i*step} ${y+4}v60`,line,1);
-          strip+=`<g data-hour="${i}"><title>${label} · ${sky} · ${value}</title>${mid(cx,y+13,14,label,muted,500)}
+          strip+=`<g data-hour="${i}"><title>${esc(label)} · ${esc(sky)} · ${esc(value)}</title>${mid(cx,y+13,14,label,muted,500)}
             ${weather(t,cx-size/2,y+19,size,sky)}
             ${mid(cx,y+66,16,value,ink,550)}</g>`;
         });
@@ -687,7 +706,7 @@ function renderScreen(dev,key,page,stage=1){
         out+=path('M27 301H390',line,1)+module('quote',
           txt(27,345,16,'每日一言',c1,550)+txt(27,397,24,quote,ink,480)+txt(27,440,16,poet,muted));
         out+=panel(414,48,366,411)+module('current',weather(t,433,66,60)+face(503,112,42,degree)+
-          txt(759,92,17,`宁波 · ${meteo.sky??s.weather}`,ink,520,'end')+txt(759,119,15,hl,muted,400,'end')+
+          txt(759,92,cityName(meteo).length>2?15:17,`${cityName(meteo)} · ${meteo.sky??s.weather}`,ink,520,'end')+txt(759,119,15,hl,muted,400,'end')+
           txt(437,151,16,meteo.wind,ink,480)+txt(759,151,15,meteo.humidity,muted,400,'end'));
         out+=path('M435 168H759',line,1);
         out+=module('hours',meteo.hours.map(({label,sky,value},i)=>{
@@ -751,7 +770,7 @@ function simulationControls(){
   return btn('simulate',state,'','link',connected?`aria-pressed="${s.previewOffline}"`:'disabled');
 }
 function weatherSelect(){
-  if(live)return `<small>${esc(live.weather.source)} ${esc(live.weather.at)}</small>`;
+  if(live)return select('city',{'':'示例 · 宁波',...live.cities},selectedCity,'预览天气城市');
   return select('weather',Object.fromEntries(weatherNames.map(k=>[k,k])),s.weather,'模拟天气');
 }
 function preview(editing){
@@ -872,7 +891,12 @@ function settings(){
     </div></section>
     <section class="card pad stack"><h2>关于 PcPartnerDesk</h2>
     <p>电脑桌面伴侣 2.0.0 · 交互评审稿</p>
-    <p class="muted">目标平台为 Windows 11 x64、Ubuntu x86_64 和 ARM64。此页展示样例，未运行实际采集、设备发现或系统服务。</p>
+    <dl class="contacts">
+      <dt>开发者邮箱</dt><dd><a href="mailto:bin_chang@qq.com">bin_chang@qq.com</a></dd>
+      <dt>开源仓库</dt><dd><span class="address">https://github.com/changBin-x/PcPartnerDesk</span><span class="pill gray">待公开</span></dd>
+    </dl>
+    <p class="muted">目标平台为 Windows 11 x64、Ubuntu x86_64 和 ARM64。此页未运行实际采集、设备发现或系统服务。</p>
+    ${live?'<p class="muted">天气数据由 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> 提供。预览按北京时间整理，温度取整，风速换算为风力等级。</p>':''}
     <div class="actions">${btn('help','预览说明','help')}${btn('reset','重置演示','refresh')}</div></section></div>`;
 }
 function diagnostics(){
@@ -896,6 +920,7 @@ function setBrightness(){
 function updateUrl(){
   const url=new URL(location.href);
   url.search='';
+  if(selectedCity)url.searchParams.set('city',selectedCity);
   url.searchParams.set('variant',s.route);
   url.searchParams.set('device',d().pico?'pico':'et700');
   if(s.route==='themes')url.searchParams.set('theme',s.draft);
@@ -1117,7 +1142,8 @@ function action(value){
       popup('重置演示','<p>清除当前页面内的模拟配置，恢复示例设备、主题与主机状态。</p>',closeBtn()+btn('reload','重置','','primary'));break;
     case 'reload':history.replaceState(null,'',location.pathname);location.reload();break;
     case 'help':
-      popup('评审指南',`<p>这是离线交互原型。所有数据都是样例，操作只在当前页面生效。</p>
+      popup('评审指南',`<p>${live?'校时、日历和所选城市的天气来自预览服务。默认显示宁波示例，尚未使用真实 IP 定位。':'离线评审使用固定的日期和天气样例。'} 所有设备操作都在页面中模拟。</p>
+        <p><b>独立运行</b>　计划由 ET700 自行校时、计算日历、通过腾讯 IP 定位获取城市并查询天气。用户无需填写密钥，可在终端校正城市。独立评审页支持长按「卖点」体验。${live?'<a href="/et700.html?page=location'+(selectedCity?'&amp;city='+selectedCity:'')+'" target="_blank" rel="noreferrer">查看天气位置</a>':''}</p>
         <p><b>主题</b>　切换顶部设备，用底部按钮或左右键在监控、预览和对比之间切换。选择主题后点击「应用到设备」模拟保存。</p>
         <p><b>ET700 主页</b>　点击「模拟主机离线」查看时钟天气，使用「日历」切到今日大历或本周历。在今日大历可模拟不同时辰，选择「时辰随钟」恢复预览时钟。</p>
         <p><b>设备</b>　在「我的设备」模拟重连和地址变化。「主机管理」可模拟掉线、拖动优先级和切换显卡。</p>
@@ -1134,6 +1160,7 @@ document.addEventListener('change',event=>{
   switch(el.dataset.set){
     case 'device':s.device=id;s.previewOffline=false;resetPreview();updateUrl();break;
     case 'demoHour':s.demoHour=el.value;updateUrl();break;
+    case 'city':selectedCity=el.value;updateUrl();syncSnapshot();return;
     case 'weather':s.weather=el.value;updateUrl();break;
     case 'hostTab':s.hostTab=id;break;
     case 'manual':d().manual=id;break;
@@ -1215,7 +1242,7 @@ function refreshClock(){
 }
 setInterval(refreshClock,1000);
 render();
-if(live)setTimeout(syncSnapshot,1500);
+if(live)syncTimer=setTimeout(syncSnapshot,1500);
 </script>
 </body>
 </html>
