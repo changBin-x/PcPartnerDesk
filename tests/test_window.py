@@ -12,6 +12,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickItem
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
 
@@ -27,10 +28,15 @@ def process(app, ms=60):
         time.sleep(0.005)
 
 
-@pytest.fixture
-def window(monkeypatch):
+@pytest.fixture(scope="module")
+def gui():
     QQuickStyle.setStyle("Fusion")
-    app = QGuiApplication.instance() or QGuiApplication([])
+    return QGuiApplication.instance() or QGuiApplication([])
+
+
+@pytest.fixture
+def window(gui, monkeypatch):
+    app = gui
     engine = QQmlApplicationEngine()
     bridge = Bridge()
     events = []
@@ -49,7 +55,14 @@ def window(monkeypatch):
         "brightness": 90,
         "hosts": ["f" * 32, "b" * 32],
         "manual": "",
-        "status": {"temp_c": -12, "wind": "东北风2级", "city": "宁波", "condition": "雪"},
+        "host_names": {"f" * 32: "测试主机"},
+        "status": {
+            "host": "f" * 32,
+            "temp_c": -12,
+            "wind": "东北风2级",
+            "city": "宁波",
+            "condition": "雪",
+        },
     }
     pico = {
         "id": "PICO-1234567890ABCDEF",
@@ -201,3 +214,24 @@ def test_theme_conflict_after_preview(window):
     assert events[-1]["revision"] == 3
     assert win.property("bad") and not win.property("busy")
     assert not win.property("draft") and win.property("selectedTheme") == "C"
+
+
+def test_escape_closes_native_size_preview(window):
+    app, win, *_ = window
+    click(app, win, "原尺寸")
+    panels = win.findChildren(display.PanelView, "panel")
+    assert any(p.isVisible() and p.width() == 800 for p in panels)
+    QTest.keyClick(win, Qt.Key_Escape)
+    process(app, 250)
+    click(app, win, "切换主题")
+    assert win.property("page") == 2
+
+
+def test_dashboard_host_label(window):
+    app, win, et, *_ = window
+    win.select(et["id"], False)
+    process(app, 150)
+    assert any(
+        item.isVisible() and item.property("text") == "测试主机"
+        for item in win.findChildren(QQuickItem)
+    )

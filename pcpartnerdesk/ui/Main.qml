@@ -221,7 +221,7 @@ ApplicationWindow {
         onRejected:confirmations={}
     }
     Popup {
-        id:zoom;modal:true;anchors.centerIn:parent;padding:10
+        id:zoom;modal:true;focus:true;anchors.centerIn:parent;padding:10
         width:pico?148:820;height:pico?180:500
         closePolicy:Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background:Rectangle {color:"#141b22";radius:11}
@@ -332,7 +332,7 @@ ApplicationWindow {
                         Detail {label:"设备型号";value:pico?"Pico W":"ET700"}
                         Detail {label:"设备 ID";value:node.id?(pico?node.id.slice(-8):node.id.slice(0,8)):"—"}
                         Detail {label:"IP 地址";value:node.ip||"—"}
-                        Detail {label:"监控主机";value:(node.status||{}).host||"—"}
+                        Detail {label:"监控主机";value:node.online&&node.status&&node.status.host?hostName(node.status.host):"—"}
                         Detail {label:"屏幕主题";value:node.theme?Panel.themeLabel(node.theme):"未读取"}
                         Rule {}
                         Hint {text:editable?"仅向选中的设备发送操作。":"在同一局域网发现设备后，使用屏幕上的六位码完成配对。"}
