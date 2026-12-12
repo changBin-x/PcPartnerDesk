@@ -225,6 +225,12 @@ button .actions{flex-wrap:nowrap}
   .brandbar .muted{display:block;font-size:10px;max-width:45px;line-height:1.3}
   .head .selectbox select{max-width:42vw}
 }
+.layout-options{gap:10px}
+.layout-options .tabs button{padding-inline:9px}
+.layout-options .link{font-size:13px}
+@media(min-width:846px){
+  .main:not(:has(.metrics)) .viewcard .bezel:not(.pico){max-width:clamp(480px,calc(160vh - 470px),820px)}
+}
 </style>
 </head>
 <body>
@@ -295,6 +301,7 @@ const routes={desk:'监控台',devices:'我的设备',themes:'屏幕主题',wifi
 const modes=['desk','themes','compare'];
 const params=new URLSearchParams(location.search);
 const s={device:params.get('device')==='pico'?1:0,route:Object.hasOwn(routes,params.get('variant'))?params.get('variant'):'desk',
+ layout:params.get('layout')==='rail'?'rail':'clock',previewOffline:params.get('host')==='off',
  draft:null,page:'home',appearance:'system',paused:false,autostart:true,weather:'多云',hostTab:0,qr:1};
 const d=()=>devices[s.device];
 const yes=()=>d().online;
@@ -308,6 +315,7 @@ const modal=$('#dialog');
 const ip=dev=>dev.online?'192.168.10.'+dev.ip:'—';
 const preferred=dev=>[dev.manual,...dev.order].find(id=>id>=0 && dev.order.includes(id) && hosts[id].online && !(s.paused && id===0));
 const hostOf=dev=>dev.online?hosts[preferred(dev)]:null;
+const previewHost=dev=>dev===d()&&!dev.pico&&s.previewOffline&&modes.includes(s.route)?null:hostOf(dev);
 const gpu=h=>h.gpus[h.gpu<0?0:h.gpu];
 const temp=v=>v==null?'N/A':v+'℃';
 const themeLabel=k=>k+' · '+themes[k].name;
@@ -320,7 +328,9 @@ function resetPreview(){
 }
 resetPreview();
 if(available().includes(params.get('theme'))&&s.route==='themes') s.draft=params.get('theme');
-if(Object.hasOwn(pages(),params.get('page'))) s.page=params.get('page');
+const requestedPage=params.get('page');
+if(Object.hasOwn(pages(),requestedPage)||(!d().pico&&['week','month'].includes(requestedPage)))s.page=requestedPage;
+if(weatherNames.includes(params.get('weather')))s.weather=params.get('weather');
 // 离线演示码只编码设备类别和步骤，不携带网络信息。
 const qrSamples={"Pico W1":[29,"M4 4h1v1h-1ZM5 4h1v1h-1ZM6 4h1v1h-1ZM7 4h1v1h-1ZM8 4h1v1h-1ZM9 4h1v1h-1ZM10 4h1v1h-1ZM14 4h1v1h-1ZM15 4h1v1h-1ZM16 4h1v1h-1ZM18 4h1v1h-1ZM19 4h1v1h-1ZM20 4h1v1h-1ZM21 4h1v1h-1ZM22 4h1v1h-1ZM23 4h1v1h-1ZM24 4h1v1h-1ZM4 5h1v1h-1ZM10 5h1v1h-1ZM12 5h1v1h-1ZM13 5h1v1h-1ZM14 5h1v1h-1ZM16 5h1v1h-1ZM18 5h1v1h-1ZM24 5h1v1h-1ZM4 6h1v1h-1ZM6 6h1v1h-1ZM7 6h1v1h-1ZM8 6h1v1h-1ZM10 6h1v1h-1ZM14 6h1v1h-1ZM15 6h1v1h-1ZM16 6h1v1h-1ZM18 6h1v1h-1ZM20 6h1v1h-1ZM21 6h1v1h-1ZM22 6h1v1h-1ZM24 6h1v1h-1ZM4 7h1v1h-1ZM6 7h1v1h-1ZM7 7h1v1h-1ZM8 7h1v1h-1ZM10 7h1v1h-1ZM12 7h1v1h-1ZM13 7h1v1h-1ZM16 7h1v1h-1ZM18 7h1v1h-1ZM20 7h1v1h-1ZM21 7h1v1h-1ZM22 7h1v1h-1ZM24 7h1v1h-1ZM4 8h1v1h-1ZM6 8h1v1h-1ZM7 8h1v1h-1ZM8 8h1v1h-1ZM10 8h1v1h-1ZM13 8h1v1h-1ZM16 8h1v1h-1ZM18 8h1v1h-1ZM20 8h1v1h-1ZM21 8h1v1h-1ZM22 8h1v1h-1ZM24 8h1v1h-1ZM4 9h1v1h-1ZM10 9h1v1h-1ZM12 9h1v1h-1ZM15 9h1v1h-1ZM18 9h1v1h-1ZM24 9h1v1h-1ZM4 10h1v1h-1ZM5 10h1v1h-1ZM6 10h1v1h-1ZM7 10h1v1h-1ZM8 10h1v1h-1ZM9 10h1v1h-1ZM10 10h1v1h-1ZM12 10h1v1h-1ZM14 10h1v1h-1ZM16 10h1v1h-1ZM18 10h1v1h-1ZM19 10h1v1h-1ZM20 10h1v1h-1ZM21 10h1v1h-1ZM22 10h1v1h-1ZM23 10h1v1h-1ZM24 10h1v1h-1ZM13 11h1v1h-1ZM4 12h1v1h-1ZM5 12h1v1h-1ZM6 12h1v1h-1ZM7 12h1v1h-1ZM8 12h1v1h-1ZM10 12h1v1h-1ZM11 12h1v1h-1ZM12 12h1v1h-1ZM15 12h1v1h-1ZM17 12h1v1h-1ZM19 12h1v1h-1ZM21 12h1v1h-1ZM23 12h1v1h-1ZM5 13h1v1h-1ZM6 13h1v1h-1ZM7 13h1v1h-1ZM8 13h1v1h-1ZM12 13h1v1h-1ZM16 13h1v1h-1ZM17 13h1v1h-1ZM19 13h1v1h-1ZM20 13h1v1h-1ZM24 13h1v1h-1ZM7 14h1v1h-1ZM10 14h1v1h-1ZM13 14h1v1h-1ZM14 14h1v1h-1ZM16 14h1v1h-1ZM21 14h1v1h-1ZM22 14h1v1h-1ZM23 14h1v1h-1ZM6 15h1v1h-1ZM11 15h1v1h-1ZM15 15h1v1h-1ZM16 15h1v1h-1ZM17 15h1v1h-1ZM19 15h1v1h-1ZM21 15h1v1h-1ZM22 15h1v1h-1ZM7 16h1v1h-1ZM8 16h1v1h-1ZM9 16h1v1h-1ZM10 16h1v1h-1ZM11 16h1v1h-1ZM12 16h1v1h-1ZM16 16h1v1h-1ZM18 16h1v1h-1ZM19 16h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM14 17h1v1h-1ZM15 17h1v1h-1ZM17 17h1v1h-1ZM19 17h1v1h-1ZM20 17h1v1h-1ZM22 17h1v1h-1ZM23 17h1v1h-1ZM4 18h1v1h-1ZM5 18h1v1h-1ZM6 18h1v1h-1ZM7 18h1v1h-1ZM8 18h1v1h-1ZM9 18h1v1h-1ZM10 18h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM19 18h1v1h-1ZM21 18h1v1h-1ZM23 18h1v1h-1ZM4 19h1v1h-1ZM10 19h1v1h-1ZM16 19h1v1h-1ZM17 19h1v1h-1ZM20 19h1v1h-1ZM21 19h1v1h-1ZM22 19h1v1h-1ZM23 19h1v1h-1ZM4 20h1v1h-1ZM6 20h1v1h-1ZM7 20h1v1h-1ZM8 20h1v1h-1ZM10 20h1v1h-1ZM12 20h1v1h-1ZM13 20h1v1h-1ZM16 20h1v1h-1ZM18 20h1v1h-1ZM23 20h1v1h-1ZM24 20h1v1h-1ZM4 21h1v1h-1ZM6 21h1v1h-1ZM7 21h1v1h-1ZM8 21h1v1h-1ZM10 21h1v1h-1ZM12 21h1v1h-1ZM13 21h1v1h-1ZM17 21h1v1h-1ZM18 21h1v1h-1ZM21 21h1v1h-1ZM4 22h1v1h-1ZM6 22h1v1h-1ZM7 22h1v1h-1ZM8 22h1v1h-1ZM10 22h1v1h-1ZM12 22h1v1h-1ZM13 22h1v1h-1ZM14 22h1v1h-1ZM16 22h1v1h-1ZM17 22h1v1h-1ZM21 22h1v1h-1ZM4 23h1v1h-1ZM10 23h1v1h-1ZM12 23h1v1h-1ZM13 23h1v1h-1ZM15 23h1v1h-1ZM17 23h1v1h-1ZM19 23h1v1h-1ZM22 23h1v1h-1ZM4 24h1v1h-1ZM5 24h1v1h-1ZM6 24h1v1h-1ZM7 24h1v1h-1ZM8 24h1v1h-1ZM9 24h1v1h-1ZM10 24h1v1h-1ZM12 24h1v1h-1ZM14 24h1v1h-1ZM15 24h1v1h-1ZM18 24h1v1h-1ZM19 24h1v1h-1ZM23 24h1v1h-1Z"],"Pico W2":[29,"M4 4h1v1h-1ZM5 4h1v1h-1ZM6 4h1v1h-1ZM7 4h1v1h-1ZM8 4h1v1h-1ZM9 4h1v1h-1ZM10 4h1v1h-1ZM13 4h1v1h-1ZM15 4h1v1h-1ZM16 4h1v1h-1ZM18 4h1v1h-1ZM19 4h1v1h-1ZM20 4h1v1h-1ZM21 4h1v1h-1ZM22 4h1v1h-1ZM23 4h1v1h-1ZM24 4h1v1h-1ZM4 5h1v1h-1ZM10 5h1v1h-1ZM12 5h1v1h-1ZM13 5h1v1h-1ZM15 5h1v1h-1ZM18 5h1v1h-1ZM24 5h1v1h-1ZM4 6h1v1h-1ZM6 6h1v1h-1ZM7 6h1v1h-1ZM8 6h1v1h-1ZM10 6h1v1h-1ZM12 6h1v1h-1ZM13 6h1v1h-1ZM16 6h1v1h-1ZM18 6h1v1h-1ZM20 6h1v1h-1ZM21 6h1v1h-1ZM22 6h1v1h-1ZM24 6h1v1h-1ZM4 7h1v1h-1ZM6 7h1v1h-1ZM7 7h1v1h-1ZM8 7h1v1h-1ZM10 7h1v1h-1ZM13 7h1v1h-1ZM15 7h1v1h-1ZM18 7h1v1h-1ZM20 7h1v1h-1ZM21 7h1v1h-1ZM22 7h1v1h-1ZM24 7h1v1h-1ZM4 8h1v1h-1ZM6 8h1v1h-1ZM7 8h1v1h-1ZM8 8h1v1h-1ZM10 8h1v1h-1ZM12 8h1v1h-1ZM16 8h1v1h-1ZM18 8h1v1h-1ZM20 8h1v1h-1ZM21 8h1v1h-1ZM22 8h1v1h-1ZM24 8h1v1h-1ZM4 9h1v1h-1ZM10 9h1v1h-1ZM12 9h1v1h-1ZM15 9h1v1h-1ZM16 9h1v1h-1ZM18 9h1v1h-1ZM24 9h1v1h-1ZM4 10h1v1h-1ZM5 10h1v1h-1ZM6 10h1v1h-1ZM7 10h1v1h-1ZM8 10h1v1h-1ZM9 10h1v1h-1ZM10 10h1v1h-1ZM12 10h1v1h-1ZM14 10h1v1h-1ZM16 10h1v1h-1ZM18 10h1v1h-1ZM19 10h1v1h-1ZM20 10h1v1h-1ZM21 10h1v1h-1ZM22 10h1v1h-1ZM23 10h1v1h-1ZM24 10h1v1h-1ZM12 11h1v1h-1ZM13 11h1v1h-1ZM14 11h1v1h-1ZM15 11h1v1h-1ZM16 11h1v1h-1ZM4 12h1v1h-1ZM5 12h1v1h-1ZM7 12h1v1h-1ZM10 12h1v1h-1ZM11 12h1v1h-1ZM13 12h1v1h-1ZM14 12h1v1h-1ZM18 12h1v1h-1ZM19 12h1v1h-1ZM20 12h1v1h-1ZM22 12h1v1h-1ZM23 12h1v1h-1ZM4 13h1v1h-1ZM8 13h1v1h-1ZM9 13h1v1h-1ZM11 13h1v1h-1ZM12 13h1v1h-1ZM13 13h1v1h-1ZM15 13h1v1h-1ZM19 13h1v1h-1ZM20 13h1v1h-1ZM21 13h1v1h-1ZM22 13h1v1h-1ZM23 13h1v1h-1ZM24 13h1v1h-1ZM4 14h1v1h-1ZM5 14h1v1h-1ZM6 14h1v1h-1ZM7 14h1v1h-1ZM9 14h1v1h-1ZM10 14h1v1h-1ZM11 14h1v1h-1ZM14 14h1v1h-1ZM16 14h1v1h-1ZM17 14h1v1h-1ZM18 14h1v1h-1ZM19 14h1v1h-1ZM21 14h1v1h-1ZM22 14h1v1h-1ZM24 14h1v1h-1ZM4 15h1v1h-1ZM6 15h1v1h-1ZM7 15h1v1h-1ZM9 15h1v1h-1ZM16 15h1v1h-1ZM18 15h1v1h-1ZM19 15h1v1h-1ZM21 15h1v1h-1ZM23 15h1v1h-1ZM24 15h1v1h-1ZM5 16h1v1h-1ZM7 16h1v1h-1ZM8 16h1v1h-1ZM10 16h1v1h-1ZM12 16h1v1h-1ZM14 16h1v1h-1ZM16 16h1v1h-1ZM20 16h1v1h-1ZM24 16h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM16 17h1v1h-1ZM17 17h1v1h-1ZM19 17h1v1h-1ZM21 17h1v1h-1ZM23 17h1v1h-1ZM4 18h1v1h-1ZM5 18h1v1h-1ZM6 18h1v1h-1ZM7 18h1v1h-1ZM8 18h1v1h-1ZM9 18h1v1h-1ZM10 18h1v1h-1ZM12 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM20 18h1v1h-1ZM23 18h1v1h-1ZM4 19h1v1h-1ZM10 19h1v1h-1ZM13 19h1v1h-1ZM15 19h1v1h-1ZM20 19h1v1h-1ZM4 20h1v1h-1ZM6 20h1v1h-1ZM7 20h1v1h-1ZM8 20h1v1h-1ZM10 20h1v1h-1ZM13 20h1v1h-1ZM16 20h1v1h-1ZM17 20h1v1h-1ZM19 20h1v1h-1ZM4 21h1v1h-1ZM6 21h1v1h-1ZM7 21h1v1h-1ZM8 21h1v1h-1ZM10 21h1v1h-1ZM12 21h1v1h-1ZM16 21h1v1h-1ZM21 21h1v1h-1ZM22 21h1v1h-1ZM23 21h1v1h-1ZM24 21h1v1h-1ZM4 22h1v1h-1ZM6 22h1v1h-1ZM7 22h1v1h-1ZM8 22h1v1h-1ZM10 22h1v1h-1ZM13 22h1v1h-1ZM16 22h1v1h-1ZM17 22h1v1h-1ZM18 22h1v1h-1ZM19 22h1v1h-1ZM20 22h1v1h-1ZM21 22h1v1h-1ZM24 22h1v1h-1ZM4 23h1v1h-1ZM10 23h1v1h-1ZM12 23h1v1h-1ZM14 23h1v1h-1ZM16 23h1v1h-1ZM17 23h1v1h-1ZM19 23h1v1h-1ZM20 23h1v1h-1ZM21 23h1v1h-1ZM4 24h1v1h-1ZM5 24h1v1h-1ZM6 24h1v1h-1ZM7 24h1v1h-1ZM8 24h1v1h-1ZM9 24h1v1h-1ZM10 24h1v1h-1ZM12 24h1v1h-1ZM13 24h1v1h-1ZM14 24h1v1h-1ZM18 24h1v1h-1ZM20 24h1v1h-1ZM21 24h1v1h-1ZM23 24h1v1h-1Z"],"ET7001":[29,"M4 4h1v1h-1ZM5 4h1v1h-1ZM6 4h1v1h-1ZM7 4h1v1h-1ZM8 4h1v1h-1ZM9 4h1v1h-1ZM10 4h1v1h-1ZM14 4h1v1h-1ZM16 4h1v1h-1ZM18 4h1v1h-1ZM19 4h1v1h-1ZM20 4h1v1h-1ZM21 4h1v1h-1ZM22 4h1v1h-1ZM23 4h1v1h-1ZM24 4h1v1h-1ZM4 5h1v1h-1ZM10 5h1v1h-1ZM12 5h1v1h-1ZM14 5h1v1h-1ZM16 5h1v1h-1ZM18 5h1v1h-1ZM24 5h1v1h-1ZM4 6h1v1h-1ZM6 6h1v1h-1ZM7 6h1v1h-1ZM8 6h1v1h-1ZM10 6h1v1h-1ZM12 6h1v1h-1ZM14 6h1v1h-1ZM15 6h1v1h-1ZM18 6h1v1h-1ZM20 6h1v1h-1ZM21 6h1v1h-1ZM22 6h1v1h-1ZM24 6h1v1h-1ZM4 7h1v1h-1ZM6 7h1v1h-1ZM7 7h1v1h-1ZM8 7h1v1h-1ZM10 7h1v1h-1ZM16 7h1v1h-1ZM18 7h1v1h-1ZM20 7h1v1h-1ZM21 7h1v1h-1ZM22 7h1v1h-1ZM24 7h1v1h-1ZM4 8h1v1h-1ZM6 8h1v1h-1ZM7 8h1v1h-1ZM8 8h1v1h-1ZM10 8h1v1h-1ZM12 8h1v1h-1ZM13 8h1v1h-1ZM14 8h1v1h-1ZM15 8h1v1h-1ZM16 8h1v1h-1ZM18 8h1v1h-1ZM20 8h1v1h-1ZM21 8h1v1h-1ZM22 8h1v1h-1ZM24 8h1v1h-1ZM4 9h1v1h-1ZM10 9h1v1h-1ZM12 9h1v1h-1ZM13 9h1v1h-1ZM14 9h1v1h-1ZM18 9h1v1h-1ZM24 9h1v1h-1ZM4 10h1v1h-1ZM5 10h1v1h-1ZM6 10h1v1h-1ZM7 10h1v1h-1ZM8 10h1v1h-1ZM9 10h1v1h-1ZM10 10h1v1h-1ZM12 10h1v1h-1ZM14 10h1v1h-1ZM16 10h1v1h-1ZM18 10h1v1h-1ZM19 10h1v1h-1ZM20 10h1v1h-1ZM21 10h1v1h-1ZM22 10h1v1h-1ZM23 10h1v1h-1ZM24 10h1v1h-1ZM12 11h1v1h-1ZM4 12h1v1h-1ZM5 12h1v1h-1ZM7 12h1v1h-1ZM10 12h1v1h-1ZM11 12h1v1h-1ZM14 12h1v1h-1ZM15 12h1v1h-1ZM16 12h1v1h-1ZM18 12h1v1h-1ZM19 12h1v1h-1ZM20 12h1v1h-1ZM22 12h1v1h-1ZM23 12h1v1h-1ZM6 13h1v1h-1ZM7 13h1v1h-1ZM8 13h1v1h-1ZM9 13h1v1h-1ZM14 13h1v1h-1ZM15 13h1v1h-1ZM19 13h1v1h-1ZM20 13h1v1h-1ZM5 14h1v1h-1ZM7 14h1v1h-1ZM10 14h1v1h-1ZM13 14h1v1h-1ZM15 14h1v1h-1ZM18 14h1v1h-1ZM19 14h1v1h-1ZM22 14h1v1h-1ZM24 14h1v1h-1ZM4 15h1v1h-1ZM6 15h1v1h-1ZM7 15h1v1h-1ZM9 15h1v1h-1ZM11 15h1v1h-1ZM16 15h1v1h-1ZM18 15h1v1h-1ZM19 15h1v1h-1ZM24 15h1v1h-1ZM6 16h1v1h-1ZM8 16h1v1h-1ZM10 16h1v1h-1ZM12 16h1v1h-1ZM13 16h1v1h-1ZM14 16h1v1h-1ZM15 16h1v1h-1ZM19 16h1v1h-1ZM20 16h1v1h-1ZM21 16h1v1h-1ZM23 16h1v1h-1ZM24 16h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM14 17h1v1h-1ZM15 17h1v1h-1ZM17 17h1v1h-1ZM18 17h1v1h-1ZM19 17h1v1h-1ZM4 18h1v1h-1ZM5 18h1v1h-1ZM6 18h1v1h-1ZM7 18h1v1h-1ZM8 18h1v1h-1ZM9 18h1v1h-1ZM10 18h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM19 18h1v1h-1ZM20 18h1v1h-1ZM23 18h1v1h-1ZM4 19h1v1h-1ZM10 19h1v1h-1ZM13 19h1v1h-1ZM19 19h1v1h-1ZM21 19h1v1h-1ZM23 19h1v1h-1ZM4 20h1v1h-1ZM6 20h1v1h-1ZM7 20h1v1h-1ZM8 20h1v1h-1ZM10 20h1v1h-1ZM14 20h1v1h-1ZM16 20h1v1h-1ZM17 20h1v1h-1ZM21 20h1v1h-1ZM4 21h1v1h-1ZM6 21h1v1h-1ZM7 21h1v1h-1ZM8 21h1v1h-1ZM10 21h1v1h-1ZM12 21h1v1h-1ZM13 21h1v1h-1ZM15 21h1v1h-1ZM16 21h1v1h-1ZM19 21h1v1h-1ZM20 21h1v1h-1ZM23 21h1v1h-1ZM24 21h1v1h-1ZM4 22h1v1h-1ZM6 22h1v1h-1ZM7 22h1v1h-1ZM8 22h1v1h-1ZM10 22h1v1h-1ZM13 22h1v1h-1ZM14 22h1v1h-1ZM16 22h1v1h-1ZM17 22h1v1h-1ZM20 22h1v1h-1ZM22 22h1v1h-1ZM24 22h1v1h-1ZM4 23h1v1h-1ZM10 23h1v1h-1ZM12 23h1v1h-1ZM15 23h1v1h-1ZM19 23h1v1h-1ZM20 23h1v1h-1ZM21 23h1v1h-1ZM4 24h1v1h-1ZM5 24h1v1h-1ZM6 24h1v1h-1ZM7 24h1v1h-1ZM8 24h1v1h-1ZM9 24h1v1h-1ZM10 24h1v1h-1ZM12 24h1v1h-1ZM13 24h1v1h-1ZM15 24h1v1h-1ZM16 24h1v1h-1ZM18 24h1v1h-1ZM20 24h1v1h-1ZM23 24h1v1h-1Z"],"ET7002":[29,"M4 4h1v1h-1ZM5 4h1v1h-1ZM6 4h1v1h-1ZM7 4h1v1h-1ZM8 4h1v1h-1ZM9 4h1v1h-1ZM10 4h1v1h-1ZM12 4h1v1h-1ZM13 4h1v1h-1ZM16 4h1v1h-1ZM18 4h1v1h-1ZM19 4h1v1h-1ZM20 4h1v1h-1ZM21 4h1v1h-1ZM22 4h1v1h-1ZM23 4h1v1h-1ZM24 4h1v1h-1ZM4 5h1v1h-1ZM10 5h1v1h-1ZM13 5h1v1h-1ZM16 5h1v1h-1ZM18 5h1v1h-1ZM24 5h1v1h-1ZM4 6h1v1h-1ZM6 6h1v1h-1ZM7 6h1v1h-1ZM8 6h1v1h-1ZM10 6h1v1h-1ZM12 6h1v1h-1ZM14 6h1v1h-1ZM16 6h1v1h-1ZM18 6h1v1h-1ZM20 6h1v1h-1ZM21 6h1v1h-1ZM22 6h1v1h-1ZM24 6h1v1h-1ZM4 7h1v1h-1ZM6 7h1v1h-1ZM7 7h1v1h-1ZM8 7h1v1h-1ZM10 7h1v1h-1ZM12 7h1v1h-1ZM15 7h1v1h-1ZM18 7h1v1h-1ZM20 7h1v1h-1ZM21 7h1v1h-1ZM22 7h1v1h-1ZM24 7h1v1h-1ZM4 8h1v1h-1ZM6 8h1v1h-1ZM7 8h1v1h-1ZM8 8h1v1h-1ZM10 8h1v1h-1ZM12 8h1v1h-1ZM13 8h1v1h-1ZM14 8h1v1h-1ZM18 8h1v1h-1ZM20 8h1v1h-1ZM21 8h1v1h-1ZM22 8h1v1h-1ZM24 8h1v1h-1ZM4 9h1v1h-1ZM10 9h1v1h-1ZM18 9h1v1h-1ZM24 9h1v1h-1ZM4 10h1v1h-1ZM5 10h1v1h-1ZM6 10h1v1h-1ZM7 10h1v1h-1ZM8 10h1v1h-1ZM9 10h1v1h-1ZM10 10h1v1h-1ZM12 10h1v1h-1ZM14 10h1v1h-1ZM16 10h1v1h-1ZM18 10h1v1h-1ZM19 10h1v1h-1ZM20 10h1v1h-1ZM21 10h1v1h-1ZM22 10h1v1h-1ZM23 10h1v1h-1ZM24 10h1v1h-1ZM13 11h1v1h-1ZM14 11h1v1h-1ZM4 12h1v1h-1ZM5 12h1v1h-1ZM6 12h1v1h-1ZM7 12h1v1h-1ZM10 12h1v1h-1ZM12 12h1v1h-1ZM14 12h1v1h-1ZM17 12h1v1h-1ZM20 12h1v1h-1ZM21 12h1v1h-1ZM22 12h1v1h-1ZM24 12h1v1h-1ZM5 13h1v1h-1ZM6 13h1v1h-1ZM8 13h1v1h-1ZM13 13h1v1h-1ZM16 13h1v1h-1ZM17 13h1v1h-1ZM19 13h1v1h-1ZM20 13h1v1h-1ZM21 13h1v1h-1ZM22 13h1v1h-1ZM23 13h1v1h-1ZM5 14h1v1h-1ZM6 14h1v1h-1ZM9 14h1v1h-1ZM10 14h1v1h-1ZM12 14h1v1h-1ZM13 14h1v1h-1ZM16 14h1v1h-1ZM17 14h1v1h-1ZM18 14h1v1h-1ZM19 14h1v1h-1ZM21 14h1v1h-1ZM23 14h1v1h-1ZM24 14h1v1h-1ZM4 15h1v1h-1ZM5 15h1v1h-1ZM8 15h1v1h-1ZM16 15h1v1h-1ZM20 15h1v1h-1ZM4 16h1v1h-1ZM9 16h1v1h-1ZM10 16h1v1h-1ZM11 16h1v1h-1ZM12 16h1v1h-1ZM15 16h1v1h-1ZM18 16h1v1h-1ZM21 16h1v1h-1ZM23 16h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM14 17h1v1h-1ZM15 17h1v1h-1ZM17 17h1v1h-1ZM20 17h1v1h-1ZM24 17h1v1h-1ZM4 18h1v1h-1ZM5 18h1v1h-1ZM6 18h1v1h-1ZM7 18h1v1h-1ZM8 18h1v1h-1ZM9 18h1v1h-1ZM10 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM19 18h1v1h-1ZM20 18h1v1h-1ZM21 18h1v1h-1ZM22 18h1v1h-1ZM4 19h1v1h-1ZM10 19h1v1h-1ZM17 19h1v1h-1ZM19 19h1v1h-1ZM22 19h1v1h-1ZM4 20h1v1h-1ZM6 20h1v1h-1ZM7 20h1v1h-1ZM8 20h1v1h-1ZM10 20h1v1h-1ZM13 20h1v1h-1ZM15 20h1v1h-1ZM22 20h1v1h-1ZM23 20h1v1h-1ZM4 21h1v1h-1ZM6 21h1v1h-1ZM7 21h1v1h-1ZM8 21h1v1h-1ZM10 21h1v1h-1ZM12 21h1v1h-1ZM14 21h1v1h-1ZM15 21h1v1h-1ZM16 21h1v1h-1ZM18 21h1v1h-1ZM23 21h1v1h-1ZM4 22h1v1h-1ZM6 22h1v1h-1ZM7 22h1v1h-1ZM8 22h1v1h-1ZM10 22h1v1h-1ZM12 22h1v1h-1ZM13 22h1v1h-1ZM14 22h1v1h-1ZM16 22h1v1h-1ZM17 22h1v1h-1ZM18 22h1v1h-1ZM19 22h1v1h-1ZM22 22h1v1h-1ZM4 23h1v1h-1ZM10 23h1v1h-1ZM12 23h1v1h-1ZM13 23h1v1h-1ZM15 23h1v1h-1ZM18 23h1v1h-1ZM21 23h1v1h-1ZM24 23h1v1h-1ZM4 24h1v1h-1ZM5 24h1v1h-1ZM6 24h1v1h-1ZM7 24h1v1h-1ZM8 24h1v1h-1ZM9 24h1v1h-1ZM10 24h1v1h-1ZM12 24h1v1h-1ZM14 24h1v1h-1ZM17 24h1v1h-1ZM18 24h1v1h-1ZM20 24h1v1h-1ZM21 24h1v1h-1ZM22 24h1v1h-1Z"]};
 
@@ -335,8 +345,8 @@ function code(dev,stage,x,y,unit){
   const [n,pattern]=qrSamples[dev.model+stage];
   return `<g transform="translate(${x} ${y}) scale(${unit})" shape-rendering="crispEdges">${box(0,0,n,n,0,'white')}<path fill="black" d="${pattern}"/></g>`;
 }
-function weather(t,x,y,size){
-  const k=s.weather, dark=t.bg==='#000000',sun=dark?'#ffbf38':'#df8211',cloud=dark?'#ebf0fe':'#887566',water=dark?'#83caff':'#286692';
+function weather(t,x,y,size,k=s.weather){
+  const dark=t.bg==='#000000',sun=dark?'#ffbf38':'#df8211',cloud=dark?'#ebf0fe':'#887566',water=dark?'#83caff':'#286692';
   let shape='';
   if(k==='同步中') shape=[11,20,29].map(a=>circle(a,20,2,t.muted)).join('');
   else if(k==='晴') shape=circle(20,20,10,sun)+Array.from({length:8},(_,i)=>`<g transform="rotate(${45*i} 20 20)">${path('M20 3V6',sun,2.8)}</g>`).join('');
@@ -388,15 +398,41 @@ function readings(h){
     ['网络',h.rx,'MB/s','↑ '+h.tx+' MB/s · 下行 ↓','net']
   ];
 }
+// 日期、天气、月相和一言均为同一个演示日的样例。当前实况和预报以不同时间点呈现。
+function climate(stamp){
+  const pending=s.weather==='同步中', freezing=s.weather==='雪';
+  const forecasts=freezing?['雪','雪','阴','阴','雪','雪']:['多云','晴','晴','多云','阴','雨'];
+  const values=[1,2,3,2,1,0].map(delta=>(freezing?-12:20)+delta);
+  const hours=forecasts.map((sky,i)=>({
+    label:String((Number(stamp.slice(0,2))+1+i)%24).padStart(2,'0')+'时',
+    sky:pending?s.weather:sky,
+    degrees:pending?null:values[i],value:pending?'--℃':temp(values[i])
+  }));
+  const high=freezing?[-8,-7,-6,-6,-7,-8,-9]:[18,20,21,22,21,23,19];
+  const low=freezing?[-16,-14,-13,-12,-13,-16,-17]:[9,10,11,13,12,12,11];
+  const days=['多云','晴','晴','阴','雨',s.weather,'多云'].map((sky,i)=>{
+    return {sky:pending?s.weather:sky,high:pending?'--℃':temp(high[i]),low:pending?'--℃':temp(low[i])};
+  });
+  return {pending,hours,days,now:pending?'--℃':temp(freezing?-12:20),
+    range:`↑ ${days[5].high}   ↓ ${days[5].low}`,
+    humidity:pending?'湿度 --':'湿度 52%',wind:pending?'风力 --':'东北风 2 级'};
+}
+function moon(t,x,y,size){
+  const dark=t.bg==='#000000',lit=dark?'#ffe3a1':'#ffe5a3',sky=dark?'#353743':'#565266';
+  const star=(a,b,r)=>`<path d="M${a} ${b-r}q0 ${r} ${r} ${r}q-${r} 0 -${r} ${r}q0 -${r} -${r} -${r}q${r} 0 ${r} -${r}Z" fill="${dark?lit:t.colors[1]}"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${size/60})">
+    ${circle(29,30,23,sky)}${circle(20,27,4,'#ffffff12')}${circle(29,42,2.8,'#ffffff12')}
+    <path d="M29 7 A23 23 0 0 1 29 53 A13 23 0 0 0 29 7" fill="${lit}"/>
+    ${star(51,9,5)}${star(7,50,4)}</g>`;
+}
 function renderScreen(dev,key,page,stage=1){
-  const t=themes[key],pico=dev.pico,h=hostOf(dev),[w,height]=pico?[128,160]:[800,480];
+  const t=themes[key],pico=dev.pico,h=previewHost(dev),[w,height]=pico?[128,160]:[800,480];
   const {ink,muted,colors,card,alt,line,r,bg}=t;
   const [c1,c2,c3,c4]=colors;
   const num=key==='B'||key==='C'?'serif':'num';
   const face=(x,y,z,value,c=ink,wgt=450,extra='')=>txt(x,y,z,value,c,wgt,'start',`class="${num}" ${extra}`);
-  const degree=s.weather==='雪'?'-12℃':s.weather==='同步中'?'--℃':'20℃';
-  const hl=s.weather==='雪'?'↑ -8℃   ↓ -16℃':s.weather==='同步中'?'等待同步':'↑ 23℃   ↓ 12℃';
   const stampNow=clock();
+  const meteo=climate(stampNow),degree=meteo.now,hl=pico&&meteo.pending?'等待同步':meteo.range;
   let out=box(0,0,w,height,0,bg);
   const panel=(x,y,a,b,col=card)=>box(x,y,a,b,pico?Math.min(9,r):r,col,key==='A'?'none':line);
   if(pico){
@@ -422,10 +458,12 @@ function renderScreen(dev,key,page,stage=1){
       });
     }
   }else{
-    out+=circle(26,23,5,h?'#27bc79':muted)+txt(41,29,15,`${h?h.name+'  ·  '+h.os:'主机离线'}   ·   宁波   ·   Wi-Fi ${dev.online?'已连接':'未连接'}`,muted,500);
-    out+=txt(776,29,14,'价签 · 监控      卖点 · 日历      长按 · 配网',muted,400,'end');
+    out+=circle(26,23,5,h?'#27bc79':muted)+txt(41,29,15,dev.online?`${h?h.name+'  ·  '+h.os:'主机离线'}   ·   Wi-Fi 已连接`:'设备离线 · 示例画面',muted,500);
+    const hint=page==='qr'?'卖点切码　｜　返回取消　｜　长按活动退出':'价签 · 监控　｜　卖点 · 日历　｜　长按活动 · 配网';
+    out+=txt(776,29,14,hint,muted,400,'end');
+    const metrics=readings(h);
     const infoCard=(i,x,y,a,b)=>{
-      const [,val,unit,detail]=readings(h)[i],big=b>174;
+      const [,val,unit,detail]=metrics[i],big=b>174;
       return panel(x,y,a,b)+txt(x+16,y+29,16,['处理器  CPU','显卡  GPU','内存  RAM','网络  NET'][i],colors[i],550)+
         face(x+15,y+76,38,val??'N/A')+txt(x+a-15,y+73,16,unit,muted,400,'end')+
         txt(x+16,y+103,14,detail,muted)+
@@ -440,7 +478,9 @@ function renderScreen(dev,key,page,stage=1){
       out+=txt(55,364,18,'设备  '+dev.id,muted)+txt(55,401,18,'演示配对码   628391',c1,600);
       out+=code(dev,stage,492,113,8)+mid(608,383,16,stage===1?'热点码 · 演示':'网页码 · 演示',muted);
     }else if(['day','week','month'].includes(page)){
-      out+=txt(23,86,28,'2026 年 12 月',ink,600)+txt(774,84,17,'今日大历     本周视图     月历',c1,500,'end');
+      out+=txt(23,86,28,'2026 年 12 月',ink,600);
+      const heading={month:'月历',week:'本周历 · 宁波',day:'今日大历'};
+      out+=txt(777,84,19,heading[page],c1,540,'end');
       if(page==='month'){
         out+=panel(20,108,760,348);
         for(let i=0;i<7;i++)out+=mid(79+107*i,144,16,'一二三四五六日'[i],muted);
@@ -450,34 +490,97 @@ function renderScreen(dev,key,page,stage=1){
           out+=mid(x,y,21,n,n===12?bg:ink,n===12?700:400);
         }
       }else if(page==='week'){
-        for(let i=0;i<7;i++){
-          const x=20+110*i;
-          out+=panel(x,110,100,342,i===5?alt:card)+mid(x+50,157,17,'周'+'一二三四五六日'[i],muted);
-          out+=mid(x+50,243,39,i+7,i===5?c1:ink,550)+mid(x+50,302,16,['廿九','三十','初一','初二','初三','初四','初五'][i],muted);
-          if(i===5)out+=mid(x+50,397,16,'今天',c1,600);
-        }
+        meteo.days.forEach(({sky,high,low},i)=>{
+          const x=20+110*i,cx=x+50,today=i===5;
+          out+=`<g data-day="${i}">`+panel(x,110,100,344,today?alt:card);
+          out+=mid(cx,148,17,'周'+'一二三四五六日'[i],today?c1:muted,550);
+          if(today)out+=circle(cx,191,29,c1);
+          out+=mid(cx,203,34,i+7,today?bg:ink,560)+mid(cx,244,16,['廿九','三十','初一','初二','初三','初四','初五'][i],muted);
+          out+=path(`M${x+16} 263h68`,line,1)+weather(t,cx-20,275,40,sky)+mid(cx,342,16,sky,ink,520);
+          out+=mid(cx,385,18,'↑ '+high,ink,560)+mid(cx,420,17,'↓ '+low,muted,500)+'</g>';
+        });
       }else{
-        out+=panel(20,108,351,348,alt)+mid(195,284,157,'12',c1,520)+mid(195,352,24,'星期六',ink)+mid(195,399,17,'十一月初四 · 丙午年',muted);
-        out+=panel(391,108,389,348)+txt(424,172,23,'距「冬至」还有 10 天',ink,560);
-        out+=txt(424,242,20,'宜    出行  会友  读书',c1)+txt(424,290,20,'忌    熬夜  久坐',c2);
-        out+=weather(t,421,348,43)+txt(478,381,22,`宁波   ${s.weather}   ${degree}`,ink);
+        out+=panel(20,108,351,348,alt)+mid(195,276,157,'12',c1,520)+mid(195,352,24,'星期六',ink)+mid(195,399,17,'十一月初四 · 丙午年',muted);
+        out+=panel(391,108,389,348)+txt(417,157,23,'距「冬至」还有 10 天',ink,560);
+        out+=`<g data-block="day-weather">`+weather(t,413,187,57)+face(480,230,36,degree);
+        out+=txt(750,208,18,`宁波 · ${s.weather}`,ink,500,'end')+txt(750,237,16,hl,muted,400,'end');
+        out+=txt(417,286,16,meteo.humidity,muted)+txt(750,286,16,meteo.wind,muted,400,'end')+'</g>';
+        out+=path('M417 315H753',line,1)+txt(417,367,20,'宜    出行  会友  读书',c1)+txt(417,415,20,'忌    熬夜  久坐',c2);
       }
     }else if(page==='monitor'&&h){
       for(let i=0;i<4;i++)out+=infoCard(i,20+i%2*389,51+Math.floor(i/2)*210,371,195);
     }else{
-      out+=face(22,151,105,stampNow.slice(0,5),key==='C'?c1:ink,330,'data-tick="hm"')+face(300,103,37,stampNow.slice(-2),muted,400,'data-tick="sec"');
-      out+=txt(26,191,20,'12月12日 · 星期六 · 农历十一月初四',ink,480);
-      out+=weather(t,24,213,44)+face(78,248,34,degree)+txt(186,228,15,s.weather+' · 宁波',ink,500)+txt(186,253,14,hl+(s.weather==='同步中'?'':'   ·   湿度 52%'),muted);
-      out+=panel(414,54,366,210,alt);
-      out+=box(434,73,112,30,9,card)+mid(490,94,15,h?h.os.split(' ')[0]+' 在线':'日历时钟',c1,600);
-      out+=txt(757,94,15,h?'运行 6时 42分':'暂无在线主机',muted,400,'end');
-      out+=path('M435 120H758',line,1)+txt(435,155,20,'距「冬至」10天',ink,540)+txt(757,154,14,'丙午年  庚子月',muted,400,'end');
-      out+=circle(451,193,14,card)+mid(451,199,15,'宜',c1,600)+txt(478,199,16,'出行   会友   读书',ink);
-      out+=circle(451,231,14,card)+mid(451,237,15,'忌',bg==='#000000'?'#ff9191':'#b33f38',600)+txt(478,237,16,'熬夜   久坐',ink);
-      for(let i=0;i<4;i++){
-        const x=20+i*194;
-        if(h)out+=infoCard(i,x,286,178,174);
-        else out+=panel(x,286,178,174)+txt(x+15,324,16,['今日农历','下个节气','气象详情','主机状态'][i],colors[i],550)+mid(x+89,387,23,['十一月初四','冬至',degree,'等待连接'][i],ink,500);
+      const rail=s.layout==='rail';
+      const module=(name,body)=>`<g data-block="${name}">${body}</g>`;
+      const time=(x,y,size,secondsX)=>module('clock',
+        face(x,y,size,stampNow.slice(0,5),key==='C'?c1:ink,380,'data-tick="hm"')+
+        face(secondsX,y-size*.43,Math.round(size*.34),stampNow.slice(-2),muted,400,'data-tick="sec"'));
+      const phase=(x,y,size)=>module('moon',moon(t,x,y,size)+txt(x+size+6,y+size*.63,16,'峨眉月',c2,550));
+      const today='12月12日  星期六',lunar='农历十一月初四';
+      const quote='行到水穷处，坐看云起时。';
+      const saying=(x,y,width)=>module('quote',
+        box(x,y-17,4,21,2,c1)+txt(x+15,y,15,'每日一言',c1,550)+
+        txt(x+92,y,18,quote,ink,480)+txt(x+width,y,14,'唐 · 王维',muted,400,'end'));
+      const current=(x,y,width)=>module('current',
+        weather(t,x,y,52)+face(x+59,y+40,36,degree)+
+        txt(x+177,y+21,17,`宁波 · ${s.weather}`,ink,530)+txt(x+177,y+46,15,hl,muted)+
+        txt(x+width,y+45,14,meteo.humidity,muted,400,'end'));
+      const forecast=(x,y,width,expanded=false)=>{
+        const step=width/6,cell=i=>x+step*(i+.5),size=expanded?40:28;
+        let strip='';
+        if(expanded&&!meteo.pending){
+          const minimum=Math.min(...meteo.hours.map(hour=>hour.degrees));
+          const point=i=>y+112-(meteo.hours[i].degrees-minimum)*7;
+          strip+=path('M'+meteo.hours.map((_,i)=>`${cell(i)} ${point(i)}`).join('L'),c1,2);
+          meteo.hours.forEach((_,i)=>{strip+=circle(cell(i),point(i),4,c1)});
+        }
+        meteo.hours.forEach(({label,sky,value},i)=>{
+          const cx=cell(i);
+          if(i&&!expanded)strip+=path(`M${x+i*step} ${y+4}v60`,line,1);
+          strip+=`<g data-hour="${i}"><title>${label} · ${sky} · ${value}</title>${mid(cx,y+13,expanded?17:14,label,muted,500)}
+            ${weather(t,cx-size/2,y+(expanded?30:19),size,sky)}
+            ${mid(cx,y+(expanded?149:66),expanded?21:16,value,ink,550)}</g>`;
+        });
+        return module('hours',strip);
+      };
+      if(rail&&h){
+        // 纵排方案将监控固定在右侧，左侧的时间、天气和一言沿同一条阅读线排列。
+        out+=time(20,124,90,257)+phase(365,65,58);
+        out+=txt(26,164,19,today,ink,510)+txt(483,164,17,lunar,muted,400,'end');
+        out+=panel(20,188,467,184)+current(37,202,430)+path('M38 266H469',line,1);
+        out+=forecast(28,283,451)+saying(26,424,454);
+        metrics.forEach(([name,val,unit,detail],i)=>{
+          const y=48+105*i,color=colors[i];
+          out+=module('metric',panel(505,y,275,96)+txt(521,y+25,16,name,color,600)+
+            face(520,y+59,30,val??'N/A')+txt(595,y+57,14,unit,muted,500)+
+            chart(h,644,y+18,120,41,i,color,val==null)+txt(521,y+82,14,detail,muted));
+        });
+      }else if(h){
+        out+=time(19,131,94,266)+txt(26,172,19,today,ink,550)+txt(203,172,16,lunar,muted);
+        out+=phase(21,183,43)+txt(340,212,16,'距冬至 10 天',muted,450,'end');
+        out+=panel(362,47,418,179)+current(378,58,385)+path('M380 123H762',line,1);
+        out+=forecast(370,137,402)+saying(26,262,747);
+        for(let i=0;i<4;i++)out+=module('metric',infoCard(i,20+i*194,286,178,174));
+      }else if(rail){
+        out+=time(20,160,111,310)+txt(27,209,23,today,ink,520);
+        out+=txt(27,253,19,lunar,muted)+phase(230,218,54);
+        out+=path('M27 301H390',line,1)+module('quote',
+          txt(27,345,16,'每日一言',c1,550)+txt(27,397,24,quote,ink,480)+txt(27,440,16,'唐 · 王维',muted));
+        out+=panel(414,48,366,411)+module('current',weather(t,433,66,60)+face(503,112,42,degree)+
+          txt(759,92,17,`宁波 · ${s.weather}`,ink,520,'end')+txt(759,119,15,hl,muted,400,'end'));
+        out+=path('M435 141H759',line,1);
+        out+=module('hours',meteo.hours.map(({label,sky,value},i)=>{
+          const y=175+49*i;
+          return `<g data-hour="${i}">${txt(440,y,17,label,muted)}${weather(t,526,y-24,32,sky)}
+            ${txt(575,y,16,sky,ink)}${txt(752,y,20,value,ink,540,'end')}</g>`;
+        }).join(''));
+      }else{
+        // 离线时将四块性能卡让给预报趋势，时钟和气象数据仍然各显示一次。
+        out+=time(17,133,107,304)+txt(26,185,20,today,ink,550)+txt(346,185,17,lunar,muted,400,'end');
+        out+=panel(377,48,403,147)+current(393,62,369)+path('M396 126H760',line,1);
+        out+=phase(392,132,52)+txt(755,166,17,'距冬至 10 天',muted,450,'end');
+        out+=saying(26,237,747);
+        out+=panel(20,264,760,196)+forecast(30,286,740,true);
       }
     }
   }
@@ -515,22 +618,34 @@ function framed(dev,key,page,stage=1){
   return `<div class="bezel${dev.pico?' pico':''}">${renderScreen(dev,key,page,stage)}</div>`;
 }
 function subTabs(){
-  if(pageName()==='day')return tabs({day:'日',week:'周',month:'月'},s.page,'page');
+  if(pageName()==='day')return tabs({day:'今日大历',week:'本周历',month:'月历'},s.page,'page');
   if(s.page==='qr')return tabs({1:'热点码',2:'网页码'},String(s.qr),'qr');
   return '';
+}
+const layouts={clock:'① 底部横排',rail:'② 右侧纵排'};
+function layoutControls(){
+  if(d().pico)return '';
+  if(s.page!=='home')return s.previewOffline?btn('simulate','恢复主机','','link'):'';
+  const connected=hostOf(d());
+  const state=!yes()?'设备离线':!connected?'主机离线':s.previewOffline?'恢复主机':'模拟主机离线';
+  return `<div class="row wrap layout-options" title="按 Shift 和方向键切换布局">${tabs(layouts,s.layout,'layout')}
+    ${btn('simulate',state,'','link',connected?`aria-pressed="${s.previewOffline}"`:'disabled')}</div>`;
+}
+function weatherSelect(){
+  return select('weather',Object.fromEntries(weatherNames.map(k=>[k,k])),s.weather,'模拟天气');
 }
 function preview(editing){
   const dev=d(),key=editing?s.draft:dev.theme;
   const controls=(!dev.pico?tool('shot','camera','模拟获取当前设备单帧',yes()?'':'disabled'):'')+tool('zoom','expand','查看原尺寸');
-  const captions=`<div class="section"><div class="row"><h2>${editing?themeLabel(key):'屏幕预览'}</h2><small>${dev.pico?'128 × 160':'800 × 480'} · 本地模拟</small></div><div class="row">${controls}</div></div>`;
+  const captions=`<div class="section"><div class="row"><h2>${editing?themeLabel(key):'屏幕预览'}</h2><small>${dev.pico?'128 × 160':'800 × 480'} · 本地模拟</small></div><div class="row wrap">${layoutControls()}${!dev.pico&&['day','week'].includes(s.page)?weatherSelect():''}${controls}</div></div>`;
   return `<article class="card viewcard">${captions}
     <div class="displaybox">${framed(dev,key,s.page,s.qr)}</div>
-    <div class="between wrap">${tabs(pages(),pageName(),'page')}${subTabs()||(!editing?btn('nav:themes','切换主题','themes','link'):select('weather',Object.fromEntries(weatherNames.map(k=>[k,k])),s.weather,'模拟天气'))}</div>
+    <div class="between wrap">${tabs(pages(),pageName(),'page')}${subTabs()||`<div class="row">${!editing?btn('nav:themes','切换主题','themes','link'):''}${editing||!dev.pico?weatherSelect():''}</div>`}</div>
     ${s.page==='qr'?'<small>二维码只含演示文本，点击下方页签模拟手机接入。</small>':''}
   </article>`;
 }
 function statusCard(){
-  const dev=d(),h=hostOf(dev);
+  const dev=d(),h=previewHost(dev);
   return `<article class="card pad status">${topLine('设备信息',pill())}
     ${detail('devices','设备型号',dev.model)}${detail('pin','设备 ID',dev.id)}
     ${detail('wifi','无线网络',yes()?dev.net:'—')}${detail('ip','IP 地址',ip(dev))}
@@ -548,7 +663,10 @@ function metricCards(h){
     <svg class="spark" viewBox="0 0 260 54" preserveAspectRatio="none" aria-hidden="true">${chart(h,0,0,260,54,i,colors[i],value==null)}</svg></article>`).join('');
 }
 function dashboard(){
-  const h=hostOf(d());
+  const h=previewHost(d());
+  if(!d().pico&&(!h||['home','monitor'].includes(s.page))){
+    return `<div class="grid">${preview(false)}${statusCard()}</div>`;
+  }
   return `<div class="grid">${preview(false)}${statusCard()}</div>
     <div class="between subhead"><div class="row wrap"><h2>主机性能</h2><span class="muted">${h?h.name+' · '+h.os:'没有可用的监控数据'}</span></div>${btn('nav:hosts','主机管理 ›','','link')}</div>
     ${h?`<div class="metrics">${metricCards(h)}</div>`:`<article class="card pad between wrap"><span>${yes()?'所有监控主机离线，设备展示时钟天气。':'设备已离线。当前画面为本地布局预览。'}</span>${btn(yes()?'nav:hosts':'nav:devices',yes()?'查看主机状态':'查看设备')}</article>`}`;
@@ -567,7 +685,7 @@ function themeEditor(){
   </aside></div>`;
 }
 function compare(){
-  return `<div class="toolbar">${tabs(pages(),pageName(),'page')}${subTabs()}<div class="grow"></div><label>天气 ${select('weather',Object.fromEntries(weatherNames.map(k=>[k,k])),s.weather,'模拟天气')}</label></div>
+  return `<div class="toolbar">${tabs(pages(),pageName(),'page')}${subTabs()}${layoutControls()}<div class="grow"></div><label>天气 ${weatherSelect()}</label></div>
   <div class="compare${d().pico?' picos':''}">${available().map(k=>`<article class="card">${renderScreen(d(),k,s.page,s.qr)}
     ${d().pico&&s.page==='home'&&hostOf(d())?`<div class="clock-row">${renderScreen(d(),k,'clock')}</div>`:'' }
     <div class="between wrap"><h3>${themeLabel(k)}</h3>${btn('pick:'+k,'预览'+(d().theme===k?' · 已应用':''),'right','link')}</div></article>`).join('')}</div>`;
@@ -661,10 +779,18 @@ function updateUrl(){
   url.searchParams.set('variant',s.route);
   url.searchParams.set('device',d().pico?'pico':'et700');
   if(s.route==='themes')url.searchParams.set('theme',s.draft);
-  if(modes.includes(s.route))url.searchParams.set('page',pageName());
+  if(modes.includes(s.route)){
+    url.searchParams.set('page',s.page);
+    if(!d().pico){
+      url.searchParams.set('layout',s.layout);
+      if(s.previewOffline)url.searchParams.set('host','off');
+    }
+    if(s.weather!=='多云')url.searchParams.set('weather',s.weather);
+  }
   history.replaceState(null,'',url);
 }
 function go(route){
+  if(!modes.includes(route))s.previewOffline=false;
   if(!['compare','themes'].includes(route))s.draft=d().theme;
   if(!modes.includes(route)||!modes.includes(s.route))resetPreview();
   s.route=route;
@@ -808,6 +934,8 @@ function action(value){
     case 'close':dismiss();break;
     case 'nav':go(arg);break;
     case 'cycle':cycle(id);break;
+    case 'layout':if(Object.hasOwn(layouts,arg)){s.layout=arg;updateUrl();render()}break;
+    case 'simulate':s.previewOffline=!s.previewOffline;updateUrl();render();break;
     case 'page':s.page=arg;s.qr=1;updateUrl();render();break;
     case 'qr':s.qr=id;render();break;
     case 'theme':s.draft=arg;updateUrl();render();break;
@@ -872,6 +1000,7 @@ function action(value){
     case 'help':
       popup('评审指南',`<p>这是离线交互原型。所有数据都是样例，操作只在当前页面生效。</p>
         <p><b>主题</b>　切换顶部设备，用底部按钮或左右键在监控、预览和对比之间切换。选择主题后点击「应用到设备」模拟保存。</p>
+        <p><b>ET700 主页</b>　用 Shift 加左右键切换两种布局。点击「模拟主机离线」查看时钟天气，使用「日历」切到今日大历或本周历。</p>
         <p><b>设备</b>　在「我的设备」模拟重连和地址变化。「主机管理」可模拟掉线、拖动优先级和切换显卡。</p>
         <p><b>配网</b>　点击「添加设备」查看首次配网，或在「网络配网」模拟换网和失败回滚。仅使用演示码。</p>`,
         btn('close','知道了','','primary'));break;
@@ -884,8 +1013,8 @@ document.addEventListener('click',event=>{
 document.addEventListener('change',event=>{
   const el=event.target,id=Number(el.value);
   switch(el.dataset.set){
-    case 'device':s.device=id;resetPreview();updateUrl();break;
-    case 'weather':s.weather=el.value;break;
+    case 'device':s.device=id;s.previewOffline=false;resetPreview();updateUrl();break;
+    case 'weather':s.weather=el.value;updateUrl();break;
     case 'hostTab':s.hostTab=id;break;
     case 'manual':d().manual=id;break;
     case 'gpu':hosts[s.hostTab].gpu=id;notify('已更新「'+hosts[s.hostTab].name+'」的模拟显卡选择');break;
@@ -908,7 +1037,11 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&event.target.id==='otp'){step('verify');return}
   if(event.key==='Enter'&&event.target.id==='rename'){$('button[data-do^="save-name"]').click();return}
   if(modal.open||!modes.includes(s.route)||event.altKey||event.ctrlKey||event.metaKey||event.target.closest('select,input,textarea,[contenteditable]'))return;
-  if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();cycle(event.key==='ArrowRight'?1:-1)}
+  if(['ArrowLeft','ArrowRight'].includes(event.key)){
+    event.preventDefault();
+    if(event.shiftKey&&!d().pico&&s.page==='home')action('layout:'+(s.layout==='clock'?'rail':'clock'));
+    else cycle(event.key==='ArrowRight'?1:-1);
+  }
 });
 document.addEventListener('dragstart',event=>{
   const li=event.target.closest('.priority');
@@ -928,7 +1061,7 @@ systemDark.addEventListener('change',()=>{if(s.appearance==='system')appearance(
 const initialSamples=hosts.map(h=>({cpu:h.cpu,rx:h.rx,gpu:h.gpus.map(g=>g[2])}));
 let sampleIndex=0;
 function advanceSample(){
-  if(document.hidden||modal.open||s.route!=='desk'||!hostOf(d()))return;
+  if(document.hidden||modal.open||s.route!=='desk'||!previewHost(d()))return;
   const index=preferred(d()), h=hosts[index], baseline=initialSamples[index];
   const selected=h.gpu<0?0:h.gpu;
   const tick=++sampleIndex;
@@ -938,7 +1071,8 @@ function advanceSample(){
   h.rx=Number((baseline.rx*(.84+.32*Math.sin(tick*.7))).toFixed(1));
   const samples=[h.cpu,gpu(h)[2]??0,h.ram*100/h.total,Math.min(80,h.rx*2.5)];
   samplesFor(h).forEach((values,i)=>{values.shift();values.push(samples[i])});
-  $('.metrics').innerHTML=metricCards(h);
+  const metrics=$('.metrics');
+  if(metrics)metrics.innerHTML=metricCards(h);
   if(['home','monitor'].includes(s.page)){
     $('.viewcard .bezel').innerHTML=renderScreen(d(),d().theme,s.page);
     if(!d().pico)setBrightness();
