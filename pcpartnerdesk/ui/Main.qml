@@ -50,7 +50,7 @@ ApplicationWindow {
     property var networks: ({ssids:[],ports:[],aps:[]})
     property var shot: ({})
     property string draft: ""
-    property int baseline: -1
+    property int themeRevision: -1
     property int tab: 0
     property bool offline: false
     property var confirmations: ({})
@@ -86,12 +86,12 @@ ApplicationWindow {
         if(editable)send("get")
     }
     function reset() {
-        draft=""; baseline=-1; tab=0; offline=false; shot={}
+        draft=""; themeRevision=-1; tab=0; offline=false; shot={}
         pin.clear(); aliasInput.clear(); password.clear(); otp.clear()
         order=[]; orderBase=-1
     }
     function chooseTheme(k) {
-        if (!draft) baseline=node.revision===undefined?-1:node.revision
+        if (!draft) themeRevision=node.revision===undefined?-1:node.revision
         draft=k
     }
     function hostName(key) {return (node.host_names||{})[key] || key.slice(0,8)}
@@ -363,7 +363,12 @@ ApplicationWindow {
                         Hint {text:has("theme")?"预览不会修改设备。应用后将读回核对。":"请先选择已配对且支持主题的在线设备。"}
                         RowLayout {
                             Btn {text:"撤销";enabled:!!draft;onClicked:draft=""}
-                            Btn {text:"应用到设备";primary:true;Layout.fillWidth:true;enabled:!busy&&has("theme")&&!!draft&&draft!==node.theme;onClicked:send("set",{revision:baseline,values:{theme:draft}})}
+                            Btn {
+                                text:"应用到设备";primary:true;Layout.fillWidth:true
+                                enabled:!busy&&has("theme")&&!!draft&&draft!==node.theme
+                                // 使用开始预览时的配置版本，避免覆盖期间其他主机的修改。
+                                onClicked:root.send("set",{revision:root.themeRevision,values:{theme:root.draft}})
+                            }
                         }
                     }
                 }
