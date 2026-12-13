@@ -11,6 +11,22 @@ from pcpartnerdesk import almanac, gpu, metrics, startup, win_gpu
 from pcpartnerdesk.config import Config
 
 
+def test_offline_moon():
+    """12 月 13 日实机读回的两个时刻，以及主月相切换和历表边界。"""
+    assert almanac.moon(dt.datetime(2026, 12, 13, 17, 49)) == {
+        "phase": 1,
+        "lit": 162,
+        "waning": False,
+    }
+    assert almanac.moon(dt.datetime(2026, 12, 13, 18, 2))["lit"] == 163
+    assert almanac.moon(dt.datetime(2026, 12, 16, 23, 59))["phase"] == 1
+    assert almanac.moon(dt.datetime(2026, 12, 17))["phase"] == 2
+    assert almanac.moon(dt.datetime(2026, 12, 24, 12))["waning"]
+    assert almanac.moon(dt.datetime(2025, 1, 1))
+    assert almanac.moon(dt.datetime(2035, 12, 31, 23, 59))
+    assert almanac.moon(dt.datetime(2036, 1, 1)) is None
+
+
 def test_dual_gpu():
     nvidia = gpu.nvidia_rows("00000000:01:00.0, NVIDIA Test, [N/A], 1536, 4096, 38")
     discrete = nvidia["0000:01:00.0"]

@@ -49,26 +49,20 @@ function readings(h){
     ['网络',h.rx,'MB/s','↑ '+h.tx+' MB/s · 下行 ↓','net']
   ];
 }
-// 以农历日近似显示盈亏，按日更新，不用于精确天文计算。
-function moonPhase(date){
-  const names='初一 初二 初三 初四 初五 初六 初七 初八 初九 初十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十 廿一 廿二 廿三 廿四 廿五 廿六 廿七 廿八 廿九 三十';
-  const age=names.split(' ').indexOf(date.slice(-2));
-  const index=Math.round(age*8/29.53)%8;
-  return {index,name:['新月','峨眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'][index]};
-}
-function moon(t,x,y,size,index){
-  const dark=t.bg==='#000000',lit=dark?'#ffe3a1':'#ffe5a3',sky=dark?'#353743':'#565266';
-  const star=(a,b,r)=>`<path d="M${a} ${b-r}q0 ${r} ${r} ${r}q-${r} 0 -${r} ${r}q0 -${r} -${r} -${r}q${r} 0 ${r} -${r}Z" fill="${dark?lit:t.colors[1]}"/>`;
-  const half=Math.min(index,8-index);
-  const edge=half===2?'L29 7':`A13 23 0 0 ${half===3?1:0} 29 7`;
-  const light=half===0?'':half===4?circle(29,30,23,lit):
+function moon(t,x,y,size,info){
+  if(!info)return txt(x,y+size*.6,14,'历表待更新',t.muted);
+  const name=['新月','峨眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'][info.phase];
+  const dark=t.bg==='#000000',lit=dark?'#ffe3a1':'#f4b752',sky=dark?'#353743':'#565266';
+  const arc=23*(1-info.lit/500);
+  const edge=arc===0?'L29 7':`A${Math.abs(arc)} 23 0 0 ${arc<0?1:0} 29 7`;
+  const light=info.lit===0?'':info.lit===1000?circle(29,30,23,lit):
     `<path d="M29 7 A23 23 0 0 1 29 53 ${edge}" fill="${lit}"/>`;
   return `<g transform="translate(${x} ${y}) scale(${size/60})">
-    ${circle(29,30,23,sky)}${circle(20,27,4,'#696672')}${circle(29,42,2.8,'#696672')}
-    <g transform="${index>4?'translate(58 0) scale(-1 1)':''}">${light}</g>
-    ${star(51,9,5)}${star(7,50,4)}</g>`;
+    ${circle(29,30,23,sky)}
+    <g transform="${info.waning?'translate(58 0) scale(-1 1)':''}">${light}</g></g>`+
+    txt(x+size+3,y+size/2-5,15,name,t.colors[1],550)+
+    txt(x+size+3,y+size/2+15,14,(info.lit/10).toFixed(1)+'%',t.muted,500);
 }
-// 同一份预览月数据供主页、周历和月历使用。公历月首及农历初一显示月份。
 const poems=[
   ['采菊东篱下，悠然见南山。','晋 · 陶渊明'],
   ['白日依山尽，黄河入海流。','唐 · 王之涣'],
@@ -231,8 +225,7 @@ function renderScreen(dev,key,page,live){
           face(x,y,size,stampNow.slice(0,5),key==='C'?c1:ink,380,'data-tick="hm"')+
           txt(cx,y-size*.43,secSize,stampNow.slice(-2),muted,400,'middle',`class="${num}" data-tick="sec"`)+badge);
       };
-      const moonToday=cal.available?moonPhase(almanac.date):{index:0,name:'—'};
-      const phase=(x,y,size)=>module('moon',moon(t,x,y,size,moonToday.index)+txt(x+size+6,y+size*.63,16,moonToday.name,c2,550));
+      const phase=(x,y,size)=>module('moon',moon(t,x,y,size,cal.moon));
       const [quote,poet]=poemForDay(cal.day,cal.year,cal.month);
       const lunarRow=(x,y,size)=>module('lunar',txt(x-72,y,size,lunarDate,ink,500,'end')+
         box(x-56,y-23,56,32,11,alt)+mid(x-28,y+1,17,periodName(period),c1,600));

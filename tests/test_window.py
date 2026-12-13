@@ -41,6 +41,7 @@ def window(gui, monkeypatch):
     bridge = Bridge()
     events = []
     metrics = Sampler().collect({})
+    monkeypatch.setattr(almanac, "moon", lambda _: {"phase": 1, "lit": 162, "waning": False})
     et = {
         "id": "a" * 64,
         "kind": "et",
@@ -147,6 +148,8 @@ def test_window(window):
                 assert 'fill="#000000"' in svg
         if key == et:
             assert "-12℃" in drawing()
+            assert 'data-block="moon"' in drawing()
+            assert "峨眉月" in drawing() and "16.2%" in drawing()
             for i, marker in [(1, "GPU"), (2, "冲煞"), (3, "本周历"), (4, "月历")]:
                 win.setProperty("tab", i)
                 process(app)
