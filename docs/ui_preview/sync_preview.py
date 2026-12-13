@@ -56,26 +56,29 @@ def _calendar_tool(directory):
     subprocess.run([
         "cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", ET_SRC,
         HERE / "calendar_preview.c", ET_SRC / "core/calendar_engine.c",
-        "-o", exe,
+        ET_SRC / "core/moon_phase.c", "-lm", "-o", exe,
     ], check=True)
     return exe
 
 
 @functools.lru_cache(maxsize=2)
-def calendar_view(exe: pathlib.Path, today: dt.date) -> dict:
-    """用同一个北京时间日期生成整月、跨月周历、黄历及节气。"""
+def calendar_view(exe: pathlib.Path, today: dt.date, minute: int = 0) -> dict:
+    """按同一时刻生成月相和历法，缓存到北京时间下一分钟。"""
+    midnight = dt.datetime.combine(today, dt.time(), weather.CHINA)
+    utc = int(midnight.timestamp()) + minute * 60
     first, size = calendar.monthrange(today.year, today.month)
     month = [today.replace(day=i) for i in range(1, size + 1)]
     week = [today + dt.timedelta(days=i - today.weekday()) for i in range(7)]
     dates = sorted(set(month + week))
     result = subprocess.run(
-        [exe], input="".join(f"{date}\n" for date in dates),
+        [exe], input=f"{utc}\n" + "".join(f"{date}\n" for date in dates),
         capture_output=True, encoding="utf-8", check=True, timeout=3)
+    first_line, *rows = result.stdout.splitlines()
+    phase, lit, waning = map(int, first_line.split("\t"))
     keys = ("year zodiac lunarMonth lunarDay month day yi ji nayin "
             "chongsha pengzu term daysUntil luck workStatus").split()
     items = {date: dict(zip(keys, line.split("\t"), strict=True))
-             for date, line in zip(dates, result.stdout.splitlines(),
-                                   strict=True)}
+             for date, line in zip(dates, rows, strict=True)}
     lunar = [items[d]["lunarMonth"] + items[d]["lunarDay"] for d in month]
     almanac = items[today]
     work_status = almanac.pop("workStatus")
@@ -87,6 +90,7 @@ def calendar_view(exe: pathlib.Path, today: dt.date) -> dict:
         "weekday": today.weekday(), "first": first, "lunarDates": lunar,
         "week": [[d.day, items[d]["lunarDay"]] for d in week],
         "almanac": almanac, "workStatus": work_status,
+        "moon": {"phase": phase, "lit": lit, "waning": bool(waning)},
     }
 
 
@@ -146,7 +150,7 @@ class Preview:
             "cities": {key: item[0] for key, item in weather.CITIES.items()},
             "epoch": round(now.timestamp() * 1000),
             "timeSource": self.anchor[1] if self.anchor else "主机时间 · 未校时",
-            "calendar": calendar_view(self.exe, now.date()),
+            "calendar": calendar_view(self.exe, now.date(), now.hour * 60 + now.minute),
             "weather": wx, "cached": cached and not wx["pending"],
             "refreshing": self.lock.locked() or time.monotonic() >= due,
         }

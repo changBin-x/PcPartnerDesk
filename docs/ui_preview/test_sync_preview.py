@@ -29,6 +29,18 @@ class CalendarTest(unittest.TestCase):
             self.assertEqual(cal["week"][day.weekday()][0], day.day)
             self.assertEqual(len(cal["almanac"]["luck"]), 12)
 
+    def test_moon(self):
+        """同名月相逐时增亮，主月相按北京时间日期切换。"""
+        def moon(day, hour):
+            return preview.calendar_view(
+                self.exe, dt.date(2026, 12, day), hour * 60)["moon"]
+
+        self.assertEqual(moon(13, 17), {"phase": 1, "lit": 160, "waning": False})
+        self.assertLess(moon(13, 8)["lit"], moon(13, 17)["lit"])
+        self.assertEqual([moon(d, 0)["phase"] for d in (15, 16, 17, 18)], [1, 1, 2, 3])
+        self.assertFalse(moon(24, 6)["waning"])
+        self.assertTrue(moon(24, 12)["waning"])
+
     def test_six_rows_and_leap_day(self):
         aug = preview.calendar_view(self.exe, dt.date(2026, 8, 31))
         self.assertEqual(aug["first"] + len(aug["lunarDates"]), 36)
