@@ -12,12 +12,12 @@
 
 ### Windows 11 · x64 安装包
 
-[下载 v2.0.0-rc.2 候选版](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.2) · [更新日志](CHANGELOG.md)
+[下载 v2.0.0-rc.3 候选版](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.3) · [更新日志](CHANGELOG.md)
 
-下载 `pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe` 和 `SHA256SUMS`。安装包未签名。请在下载目录用 PowerShell 核对 SHA-256，确认一致再安装。
+下载 `pcpartnerdesk-2.0.0-rc.3-windows-x64-setup.exe` 和 `SHA256SUMS`。安装包未签名。请在下载目录用 PowerShell 核对 SHA-256，确认一致再安装。
 
 ```powershell
-(Get-FileHash .\pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe -Algorithm SHA256).Hash
+(Get-FileHash .\pcpartnerdesk-2.0.0-rc.3-windows-x64-setup.exe -Algorithm SHA256).Hash
 Get-Content .\SHA256SUMS
 ```
 

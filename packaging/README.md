@@ -30,7 +30,7 @@ py -3.11 -m venv ..\venv
 
 ### Windows 发布
 
-1. 在 `main` 更新版本和 [更新日志](../CHANGELOG.md)。用通过测试的提交构建，`2.0.0rc2` 对应标签 `v2.0.0-rc.2` 和 `pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe`。
+1. 在 `main` 更新版本和 [更新日志](../CHANGELOG.md)。用通过测试的提交构建，`2.0.0rc3` 对应标签 `v2.0.0-rc.3` 和 `pcpartnerdesk-2.0.0-rc.3-windows-x64-setup.exe`。
 2. 在交互桌面用普通用户安装。核对开始菜单、已安装版本、安装目录的 `CHANGELOG.md`、`LICENSE` 和 `notices`，测试升级和卸载。`packaging/licenses/` 包含 [LGPL 3.0](https://www.gnu.org/licenses/lgpl-3.0.txt) 和 [pySerial 3.5 许可](https://github.com/pyserial/pyserial/blob/v3.5/LICENSE.txt)。
 3. 如有签名，在计算 SHA-256 前完成签名。将最终安装包的哈希和文件名以两个空格分隔写入 `SHA256SUMS`。发布同一提交的标签、安装包、校验文件和更新日志。标明预发布状态及签名情况，重新下载校验。
 

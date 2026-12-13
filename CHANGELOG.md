@@ -1,5 +1,26 @@
 # PcPartnerDesk 更新日志
 
+## v2.0.0-rc.3 · 2026-12-13
+
+Windows 11 x64 候选版，应用内版本 `2.0.0rc3`。本次修复 Pico W 偶发读写超时，沿用现有配对和偏好，无需刷写固件。
+
+### 修复与验证
+
+- 普通握手和读取配置首次等待 1 秒，超时后各可再试一次，第二次最多等待 4 秒。每次读取使用新序号。
+- 修改主题、名称和主机顺序时只发送一次写入命令。若回执超时，Desk 重新读取配置，核对版本变化及每个目标字段。无法确认时提示用户先读回。
+- 已在 Windows 上联调配对后的 ET700 和 Pico W。ET700 四套主题均已取帧，Pico W 五套主题均已通过 USB 核对。补充了丢包、回执丢失、版本冲突与离线回归测试。
+
+### 安装与升级
+
+下载 `pcpartnerdesk-2.0.0-rc.3-windows-x64-setup.exe` 与 `SHA256SUMS`。本版未签名，在 PowerShell 中核对两行哈希值。确认一致后，从托盘退出旧版，再双击安装程序。安装向导为英文，开始菜单入口为「电脑桌面伴侣」。
+
+```powershell
+(Get-FileHash .\pcpartnerdesk-2.0.0-rc.3-windows-x64-setup.exe -Algorithm SHA256).Hash
+Get-Content .\SHA256SUMS
+```
+
+Ubuntu 24.04 amd64 仍可下载 [v2.0.0-rc.1](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.1)。
+
 ## v2.0.0-rc.2 · 2026-12-13
 
 首个 Windows 11 x64 候选安装包，应用内版本为 `2.0.0rc2`。包含 Python 和 Qt 运行时，安装到当前用户。Ubuntu 24.04 amd64 请继续使用 [v2.0.0-rc.1](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.1)。

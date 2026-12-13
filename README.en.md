@@ -12,12 +12,12 @@ See your computer’s CPU, GPU, memory, and network activity on a small display 
 
 ### Windows 11 · x64 installer
 
-[Download v2.0.0-rc.2](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.2) · [Changelog in Chinese](CHANGELOG.md)
+[Download v2.0.0-rc.3](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.3) · [Changelog in Chinese](CHANGELOG.md)
 
-Download `pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe` and `SHA256SUMS`. The installer is unsigned. In PowerShell, run these commands in the download folder and check that the hashes match before installing.
+Download `pcpartnerdesk-2.0.0-rc.3-windows-x64-setup.exe` and `SHA256SUMS`. The installer is unsigned. In PowerShell, run these commands in the download folder and check that the hashes match before installing.
 
 ```powershell
-(Get-FileHash .\pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe -Algorithm SHA256).Hash
+(Get-FileHash .\pcpartnerdesk-2.0.0-rc.3-windows-x64-setup.exe -Algorithm SHA256).Hash
 Get-Content .\SHA256SUMS
 ```
 
