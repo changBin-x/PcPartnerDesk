@@ -10,7 +10,21 @@
 
 ## 快速开始
 
-当前为 **2.0.0 开发版**。已在 Ubuntu 24.04 x86_64 上与 ET700 真机联调。Windows 11 x64 和 Ubuntu ARM64 已有构建流程，仍待对应平台实测。
+### Ubuntu 24.04 · amd64 安装包
+
+[下载 v2.0.0-rc.1 候选版](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.1) · [更新日志](CHANGELOG.md)
+
+下载该版本的 `.deb` 和 `SHA256SUMS` 到同一目录。退出正在运行的桌面伴侣和采集服务，在下载目录执行以下命令。
+
+```sh
+sha256sum -c SHA256SUMS &&
+sudo apt install ./pcpartnerdesk-2.0.0-rc.1-ubuntu24.04-amd64.deb
+pcpartnerdesk
+```
+
+### 从源码运行
+
+Windows 11 x64 和 Ubuntu ARM64 已有构建流程，仍待对应平台实测。
 
 从源码运行需要 Git 和 Python 3.10 或更高版本。如果已下载源码，直接在仓库根目录执行对应平台的命令。
 
@@ -19,7 +33,7 @@ git clone https://github.com/changBin-x/PcPartnerDesk.git
 cd PcPartnerDesk
 ```
 
-### Ubuntu
+#### Ubuntu
 
 ```sh
 python3 -m venv ../desk-venv
@@ -27,7 +41,7 @@ python3 -m venv ../desk-venv
 ../desk-venv/bin/pcpartnerdesk
 ```
 
-### Windows 11 · PowerShell
+#### Windows 11 · PowerShell
 
 以下示例使用 Python 3.12。
 
@@ -41,7 +55,7 @@ py -3.12 -m venv ..\desk-venv
 
 ## 连接第一台终端
 
-终端需要运行兼容的固件。若设备已经联网，可直接从第 2 步开始。
+ET700 需要带 Desk 配对页的固件。Pico W 需要指令集 3 或更高版本。若设备已经联网，可直接从第 2 步开始。
 
 1. **配网。** 打开「网络配网」，按提示用手机扫码，或用电脑连接设备热点。Pico W 也支持 USB 配网。目标网络需支持 2.4 GHz。电脑切换热点时会暂时断开原 Wi-Fi，向导结束后会尝试恢复。开放热点会明文传输网络配置，请仅在可信环境下使用。
 2. **发现。** 让电脑和终端接入同一局域网。在「我的设备」点击「发现」，选择目标终端。
@@ -65,7 +79,7 @@ py -3.12 -m venv ..\desk-venv
 
 - 在每台电脑上分别配对，然后在「主机管理」拖动排序并保存，或设定首选主机。首选主机离线时，终端可以切换到下一台可用电脑。
 - 显卡和网卡按电脑保存，支持自动选择或手动指定。Intel、AMD 和 NVIDIA 可读指标取决于驱动。显存占用与 GPU 利用率分开显示，缺失读数标为 `N/A`。Ubuntu 的本地 X11 会话可通过 NV-CONTROL 补读部分旧款 NVIDIA 显卡的图形负载。
-- 发现不到终端时，检查路由器的客户端隔离，在「诊断」查看端口是否被旧版监控服务占用。「兼容旧版监控」默认关闭，开启后同一局域网内未配对的设备也能读取主机指标。
+- 发现不到终端时，检查路由器的客户端隔离，在「诊断」查看端口是否被占用。Desk 仅向已配对的在线终端提供指标。ET700 的 HTTP 指标通道仅适合可信局域网。
 
 ### 启动选项
 
@@ -79,15 +93,15 @@ py -3.12 -m venv ..\desk-venv
 | `pcpartnerdesk --once`     | 终端输出一份本机指标，含主机名与网卡名，分享前请检查        |
 | `pcpartnerdesk --stop`     | 停止当前用户的后台与窗口                                    |
 
-### 迁移与隐私
+### 设置与隐私
 
-首次启动会尝试从旧版 PcPartner 导入网卡、暂停和自启偏好，保留旧配置。请逐台重新配对。旧客户端入口分别位于 UsefulPanel 的 `agent/` 和 PcPartnerWithRpiPicoW 的 `companion/`。
+Desk 保留自身的配对和设置，不读取旧版 PcPartner 的配置。第一次使用时请重新选择网卡、按需启用自启动并逐台配对。
 
 Windows 配置位于 `%LOCALAPPDATA%\PcPartnerDesk`，Linux 配置位于 `$XDG_CONFIG_HOME/PcPartnerDesk` 或 `~/.config/PcPartnerDesk`。请勿公开配置目录、配对凭据或含有密钥的固件。
 
 ## 项目与许可
 
-[产品与验收](docs/requirements.md) · [架构与迁移](docs/architecture.md) · [验证记录](docs/validation.md) · [构建安装包](packaging/README.md) · [交互原型](https://github.com/changBin-x/PcPartnerDesk/tree/review/ui-v2/docs/ui_preview)
+[产品与验收](docs/requirements.md) · [系统架构](docs/architecture.md) · [验证记录](docs/validation.md) · [构建安装包](packaging/README.md) · [交互原型](https://github.com/changBin-x/PcPartnerDesk/tree/review/ui-v2/docs/ui_preview)
 
 项目采用 [GNU GPL v3](LICENSE)。第三方组件沿用各自的许可证。
 

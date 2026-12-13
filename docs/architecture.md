@@ -1,17 +1,10 @@
-# 架构、状态归属与迁移
+# 架构与状态归属
 
-本稿对应 2.0.0 开发版。正式入口为 PC 端 `pcpartnerdesk/__main__.py`，网页原型仍为独立评审工具。平台和实机验证进度见[验证记录](validation.md)。
+本稿对应 2.0.0 候选版。正式入口为 PC 端 `pcpartnerdesk/__main__.py`，网页原型仍为独立评审工具。平台和实机验证进度见[验证记录](validation.md)。
 
-## 迁移前的代码依据
+## 代码边界
 
-| 观察点 | 已核对的代码 | 对统一应用的影响 |
-| --- | --- | --- |
-| UsefulPanel 4ffc45e | `agent/usefulpanel_agent/{discovery,server}.py` 与 `device/src/main.c` | 屏端广播寻找主机，经 HTTP 拉取指标。当前按系统区分主机，不能唯一识别两台 Windows 电脑 |
-| UsefulPanel | `agent/usefulpanel_agent/collector_{windows,ubuntu}.py` | Windows 解析 PhoneBoxAgent、LibreHardwareMonitor，Ubuntu 以 nvidia-smi 为主。现有协议每台电脑仅一组 GPU 数据 |
-| UsefulPanel | `scripts/et700_wifi_portal.sh`、`device/src/hal/hal_network.c` | 复用热点及先试连后保存流程。在线管理与屏幕单帧需增加受控入口 |
-| PcPartnerWithRpiPicoW e7c55d7 | `companion/{app,settings,device_link,metrics_runner}.py`、`installer/pc_partner.iss` | 复用设置、托盘、USB、热点及安装迁移经验。当前 Windows 独立窗口，Linux 浏览器 |
-| Pico W 固件 | `pico_freertos_firmware/src/network/{udp_listener,udp_control,wifi_manager}.c` 和 `src/provision/{softap_portal,usb_config_link}.c` | 原有热点模式和 USB 可提交新网络。正常联网的旧控制协议没有同等的在线换网能力 |
-| Pico W 显示 | `pico_freertos_firmware/src/main.c`、`src/display/{ui_render,ui_theme}.c` | 当前 GP15 长按触发配网，主题编号 0 表示 NOVA 01。升级时需处理无按键和旧编号 |
+Desk 负责桌面、采集、配对和安装包。ET700 的用户态程序由 UsefulPanel 维护，Pico W 的固件由 PcPartnerWithRpiPicoW 维护。安装、运行和回归测试均不需要旧客户端源码。
 
 ## 进程与资源
 
@@ -43,16 +36,16 @@
 
 ## 配网状态机
 
-1. 设备能力决定入口。已配对且在线可走在线换网，旧版 Pico W 保留 USB 与热点。电脑没有无线网卡时提供手机扫码，Pico W 可用 USB。
+1. 设备能力决定入口。已配对且在线可走在线换网，Pico W 发现与 USB 配网要求指令集 3 或更高版本。电脑没有无线网卡时提供手机扫码，Pico W 可用 USB。
 2. 自动向导记录电脑原连接，选择带短 ID 的设备热点，展示目标 Wi-Fi 列表。手动提交后进入试连。成功、失败和取消均尝试恢复电脑原连接，并在原网络上按 ID 重新发现，找不到时提示核对电脑所在网络。
 3. 设备保留旧凭据直至试连成功。试连失败时恢复旧网，无旧配置时回到向导。设备重连确认和主机授权是两个阶段。配网成功不代表已获管理权限。
 4. Pico W 无配置立即开热点。旧网连续失联 120 秒开热点，10 分钟无人时有旧网则重试，没有则刷新配网会话。第一张二维码引导连热点，手机获得地址后展示第二张网页码，保留可读的手动入口。手机网页已在固件内实现，尚需真机扫码试连。无 GP15 触发逻辑。
 5. ET700 只规划用户态升级。保留四键与原有恢复路径，内核、启动脚本、出厂设备均不在本阶段范围内。
 
-## 模块、迁移和发布
+## 模块与发布
 
 - `service.py` 和 `ipc.py` 管理用户锁、回环加密 IPC、全局采样和偏好。`gpu.py`、`win_gpu.py`、`metrics.py` 处理显卡与共享读数。活跃窗口或在线订阅者使用约一秒的采集周期，显卡单独限频。空闲改为约六秒。历史曲线最多保留 60 个样本。
-- `network.py` 处理局域网发现和指标。ET700 主动寻找主机，Desk 提供兼容 HTTP 拉取。Pico W 由 Desk 单播推送。旧版指标访问默认关闭。`fleet.py` 核实设备身份和修改版本，`et700.py`、`desk_protocol.py` 分别编码终端控制命令。`wifi.py` 管理串口、临时网络和原网络恢复。
+- `network.py` 处理局域网发现和指标。ET700 主动寻找主机，Desk 只响应已配对在线设备的 HTTP 请求。Pico W 指标通过认证通道单播。`fleet.py` 核实设备身份和修改版本，`et700.py`、`desk_protocol.py` 分别编码终端控制命令。`wifi.py` 管理串口、临时网络和原网络恢复。
 - `desktop.py` 的托盘和原生窗口在不同进程。`ui/Main.qml` 只向后台发起操作，`ui/Panel.js` 根据快照重绘屏幕。只有点击 ET700 取帧时才读取真实屏幕。`tools/calendar_data.py` 从同级 UsefulPanel 的历法引擎生成桌面离线数据，更新时执行 `python3 tools/calendar_data.py ../UsefulPanel`。当前覆盖 2025–2035 年，调休表到 2027 年，超出调休表的日期显示「—」。
-- 旧设备和主机入口的迁移流程见[使用说明](../README.md)。保留旧配置和安装身份，不把旧 IP、主题编号或一次性凭据当作配对授权。遇到旧服务占用端口时只告警。
+- 仅从本机 PcPartnerDesk 配置读取主机身份、授权和偏好。首次使用请在图形界面配对，详见 [使用说明](../README.md)。
 - 各平台使用本机架构构建，见[打包说明](../packaging/README.md)。未把模拟结果标作实机验收。

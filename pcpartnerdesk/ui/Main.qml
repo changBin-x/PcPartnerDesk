@@ -603,7 +603,7 @@ ApplicationWindow {
                     Heading {text:"关于"}
                     RowLayout {
                         Image {source:"logo.svg";Layout.preferredWidth:46;Layout.preferredHeight:46}
-                        ColumnLayout {Word {text:"电脑桌面伴侣   PcPartnerDesk";font.weight:Font.DemiBold} Hint {text:"2.0.0 开发版  ·  ET700 与 Pico W"}}
+                        ColumnLayout {Word {text:"电脑桌面伴侣   PcPartnerDesk";font.weight:Font.DemiBold} Hint {text:Qt.application.version+"  ·  ET700 与 Pico W"}}
                         Btn {text:"退出应用";onClicked:confirm("退出应用后停止采集和发送，并关闭窗口。","stop")}
                     }
                     Rule {}

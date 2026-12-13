@@ -1,6 +1,6 @@
 # PcPartnerDesk · 电脑桌面伴侣开发指南
 
-本仓库负责统一上位机、后台采集、设备适配和发行。目标版本为 2.0.0，覆盖 Windows 11 x64、Ubuntu x86_64 和 Ubuntu ARM64。先读 [产品与验收](docs/requirements.md) 和 [架构与迁移](docs/architecture.md)，再核对 `git status -sb`。
+本仓库负责统一上位机、后台采集、设备适配和发行。目标版本为 2.0.0，覆盖 Windows 11 x64、Ubuntu x86_64 和 Ubuntu ARM64。先读 [产品与验收](docs/requirements.md) 和 [系统架构](docs/architecture.md)，再核对 `git status -sb`。
 
 ## 当前阶段与仓库边界
 
@@ -10,8 +10,10 @@
 | --- | --- |
 | 产品范围和兼容策略 | `main` 维护需求和架构。评审分支 `review/ui-v2` 包含原型。共享约定在两个分支保持一致，原型留在评审分支 |
 | 上位机预览 | `review/ui-v2` 的 `docs/ui_preview/index.html`。直接打开只用离线样例。联网评审按下节启动 |
-| ET700 设备与旧采集服务 | `../UsefulPanel` 的 `device/` 和 `agent/`。独立预览为 `docs/ui_preview/et700_ui_preview.html` |
-| Pico W 固件与旧客户端 | `../PcPartnerWithRpiPicoW` 的 `pico_freertos_firmware/`、`pc_metrics/` 和 `companion/`。保留旧入口和迁移能力 |
+| ET700 设备 | `../UsefulPanel/device/` 与 `docs/ui_preview/et700_ui_preview.html` |
+| Pico W 固件 | `../PcPartnerWithRpiPicoW/pico_freertos_firmware/`。城市与字库源数据在该仓库 `tools/data/` |
+
+上位机、采集、安装入口和相关测试只在 Desk 维护。仅使用 Desk 自身配置，保留已有配对与偏好。发布基于 `main` 的已验证提交，同步维护 `CHANGELOG.md`、随包文档与 Release 说明。
 
 跨仓前确认任务范围，遵守目标仓库的 `AGENTS.md`。开发、预览和中间文件留在远程主机，使用 `zsh`。仅在已授权的 Windows 构建与验证范围内使用本机。ARM64 现阶段仅准备代码和配置，不连接目标机。
 
@@ -56,7 +58,7 @@ python3 -B sync_preview.py
 ### 发现、配对与配网
 
 - **发现与授权。** IP 仅作当前地址，发现后另行配对。同一终端换 IP 可重连，同一 IP 换终端不得继承授权。已授权电脑平等管理，配置与主机顺序保存在设备。重连先读回，预览不下发，用户明确应用后只写目标设备并校验读回。
-- **配网与旧版。** 试连成功才保存，失败保留旧配置，退出后恢复电脑原网络。按型号和实际能力启用命令，Pico W 核对 `info.cmdset`。不依赖 GP15，扫码先连热点再开配网页。Pico W 只通过上位机切换主题，保留旧编号 0 的 NOVA 01。
+- **配网与固件。** 试连成功才保存，失败保留旧配置，退出后恢复电脑原网络。按型号和实际能力启用命令，Pico W 的发现与 USB 配网要求指令集至少为 3。不依赖 GP15，扫码先连热点再开配网页。Pico W 只通过上位机切换主题，保留旧编号 0 的 NOVA 01。
 - 配网自动化设计采用 `/potato-blindspots` 逐个推演同 IP 换机、原网络恢复失败、错码和旧版不支持。明确判断依据、可信状态、停止条件及验收证据。
 
 ### 屏幕与独立运行
@@ -67,5 +69,5 @@ python3 -B sync_preview.py
 ## 修改与交付
 
 - `code-review-graph` 和 `n2n-memory` 可用时优先核对，缺失时读源码或实测。中文说明事实、推断及未验证项。凭据、令牌、真实配对码不得进入网页、日志、截图、文档、记忆或 Git。
-- 源码修改先复现、再修根因，遵循 Google 风格和中文注释。保留有效测试，未经许可不查看 `build/`、`install/`、`log/` 等产物。修改接口须覆盖生产者、消费者、旧版与迁移。代码交付前检查 3 个可达故障、3 个性能或维护风险及架构一致性。
+- 源码修改先复现、再修根因，遵循 Google 风格和中文注释。保留有效测试，未经许可不查看 `build/`、`install/`、`log/` 等产物。修改接口须覆盖生产者、消费者和不支持的固件。代码交付前检查 3 个可达故障、3 个性能或维护风险及架构一致性。
 - 核对差异，只提交本次改动。用中文原子提交并推送已配置的跟踪分支。不强推、不硬重置、不改写公共历史、不添加 AI 署名、不自行公开仓库。交付附变更范围、实测证据和剩余风险。

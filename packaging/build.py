@@ -153,6 +153,11 @@ def install_file(source: Path, destination: Path) -> None:
     destination.chmod(0o644)
 
 
+def deb_version(version: str) -> str:
+    """Debian 按开发版、候选版、正式版的顺序升级。"""
+    return re.sub(r"(?:\.dev|rc)(?=\d+$)", lambda m: "~" + m[0].lstrip("."), version)
+
+
 def make_deb(bundle: Path, destination: Path, arch: str) -> Path:
     if subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip() != arch:
         raise SystemExit("dpkg 与 Python 运行架构不一致。请使用原生 Ubuntu 环境。")
@@ -168,7 +173,10 @@ def make_deb(bundle: Path, destination: Path, arch: str) -> Path:
     install_file(
         UI / "logo.svg", stage / "usr/share/icons/hicolor/scalable/apps/pcpartnerdesk.svg"
     )
-    version = re.sub(r"\.dev(?=\d)", "~dev", VERSION)
+    docs = stage / "usr/share/doc" / NAME
+    install_file(ROOT / "CHANGELOG.md", docs / "CHANGELOG.md")
+    install_file(ROOT / "LICENSE", docs / "copyright")
+    version = deb_version(VERSION)
     size = subprocess.check_output(["du", "-sk", str(stage)], text=True).split()[0]
     glibc = os.confstr("CS_GNU_LIBC_VERSION").split()[-1]
     control = stage / "DEBIAN/control"
@@ -177,6 +185,7 @@ def make_deb(bundle: Path, destination: Path, arch: str) -> Path:
         f"""Package: {NAME}
 Version: {version}
 Architecture: {arch}
+Homepage: https://github.com/changBin-x/PcPartnerDesk
 Section: utils
 Priority: optional
 Installed-Size: {size}
