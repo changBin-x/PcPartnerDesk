@@ -300,7 +300,7 @@ const hosts=[
  {name:'边缘主机',os:'Ubuntu ARM64',model:'Jetson Orin',cpu:13,ram:6,total:16,rx:2.7,tx:.5,online:false,gpus:[['Orin nvgpu','NVIDIA · 集成显卡',null,null,'共享内存']],gpu:-1}
 ];
 function makeDevice(pico,name,id,ip,theme,online=true){
-  return {pico,name,id,ip,model:pico?'Pico W':'ET700',theme,online,net:'Studio-5F',brightness:75,order:pico?[1,0,2,3]:[0,1,2,3],manual:-1,legacy:false};
+  return {pico,name,id,ip,model:pico?'Pico W':'ET700',theme,online,net:'Studio-5F',brightness:75,order:pico?[1,0,2,3]:[0,1,2,3],manual:-1};
 }
 const devices=[makeDevice(false,'办公桌','ET-7B20',7,'D'),makeDevice(true,'书架','PW-A3F2',32,'E'),makeDevice(false,'客厅','ET-212C',48,'B',false)];
 const routes={desk:'监控台',devices:'我的设备',themes:'屏幕主题',wifi:'网络配网',hosts:'主机管理',diag:'诊断',settings:'设置',compare:'主题对比'};
@@ -311,8 +311,8 @@ const s={device:params.get('device')==='pico'?1:0,route:Object.hasOwn(routes,par
  draft:null,page:'home',appearance:'system',paused:false,autostart:true,weather:'多云',hostTab:0,qr:1};
 const d=()=>devices[s.device];
 const yes=()=>d().online;
-const available=(dev=d())=>dev.legacy?['E']:Object.keys(themes).slice(0,dev.pico?5:4);
-function pages(dev=d()){return dev.legacy?{home:'监控',clock:'时钟天气'}:dev.pico?{home:'监控',clock:'时钟天气',qr:'扫码配网'}:{home:'主页',monitor:'监控',day:'日历',qr:'配网'}}
+const available=(dev=d())=>Object.keys(themes).slice(0,dev.pico?5:4);
+function pages(dev=d()){return dev.pico?{home:'监控',clock:'时钟天气',qr:'扫码配网'}:{home:'主页',monitor:'监控',day:'日历',qr:'配网'}}
 const weatherNames=['晴','多云','阴','雾','毛毛雨','雨','雪','雷阵雨','同步中'];
 const stamp=()=>new Date().toTimeString().slice(0,8);
 const logs=[[stamp(),'加载交互样例，未向任何设备发送命令。']];
@@ -325,7 +325,7 @@ const previewHost=dev=>dev===d()&&!dev.pico&&s.previewOffline&&modes.includes(s.
 const gpu=h=>h.gpus[h.gpu<0?0:h.gpu];
 const temp=v=>v==null?'N/A':v+'℃';
 const themeLabel=k=>k+' · '+themes[k].name;
-const canEdit=()=>yes()&&!d().legacy;
+const canEdit=()=>yes();
 const pageName=()=>['week','month'].includes(s.page)?'day':s.page;
 function resetPreview(){
   s.draft=d().theme;
@@ -804,7 +804,7 @@ function statusCard(){
     ${detail('wifi','无线网络',yes()?dev.net:'—')}${detail('ip','IP 地址',ip(dev))}
     <div class="line"></div>${detail('hosts','当前主机',h?.name||'等待连接')}${detail('themes','屏幕主题',themeLabel(dev.theme))}
     <div class="line"></div>
-    ${dev.pico?detail('chip','固件能力',dev.legacy?'旧版兼容':'新版预览'):`<label class="row range">${icon('sun')}<span style="white-space:nowrap">亮度</span><input aria-label="模拟亮度" type="range" min="10" max="100" value="${dev.brightness}" ${yes()?'':'disabled'}><output>${dev.brightness}%</output></label>`}
+    ${dev.pico?detail('chip','固件能力','指令集 3'):`<label class="row range">${icon('sun')}<span style="white-space:nowrap">亮度</span><input aria-label="模拟亮度" type="range" min="10" max="100" value="${dev.brightness}" ${yes()?'':'disabled'}><output>${dev.brightness}%</output></label>`}
     ${btn('nav:devices','管理设备','settings')}</article>`;
 }
 function metricCards(h){
@@ -834,7 +834,7 @@ function themeEditor(){
       <span class="grow">${themeLabel(id)}<small>${t.note}</small></span>${dev.theme===id?'<small class="blue">已应用</small>':s.draft===id?icon('ok'):''}`,'','theme-choice',`aria-pressed="${id===s.draft}"`);
     }).join('')}
     <div class="actions">${btn('default','预览默认','','btn')}${btn('apply','应用到设备','','primary grow',yes()&&s.draft!==dev.theme?'':'disabled')}</div>
-    <div class="muted">${!yes()?'设备已离线，只能预览。':dev.legacy?'旧版仅支持 NOVA 01，升级后可切换。':dev.theme===s.draft?'当前预览与设备主题一致。':`尚未应用　${btn('theme:'+dev.theme,'撤销更改','','link')}`}</div>
+    <div class="muted">${!yes()?'设备已离线，只能预览。':dev.theme===s.draft?'当前预览与设备主题一致。':`尚未应用　${btn('theme:'+dev.theme,'撤销更改','','link')}`}</div>
   </aside></div>`;
 }
 function compare(){
@@ -849,7 +849,7 @@ function deviceList(){
     <div class="deviceimg">${framed(dev,dev.theme,dev.pico?'clock':'home')}</div>
     ${detail('pin','设备 ID',dev.id)}${detail('ip','IP 地址',ip(dev))}${detail('themes','已应用',themeLabel(dev.theme))}
     <div class="actions" style="margin-top:13px">${btn('select:'+id,'查看设备','','primary grow')}${btn('toggle:'+id,dev.online?'模拟离线':'模拟重连')}</div>
-    <div class="between wrap">${btn('change-ip:'+id,'模拟 IP 变化','','link',dev.online?'':'disabled')}${dev.pico?btn('legacy:'+id,dev.legacy?'返回新版':'模拟旧固件','','link'):btn('manage:'+id,'授权管理','','link')}</div>
+    <div class="between wrap">${btn('change-ip:'+id,'模拟 IP 变化','','link',dev.online?'':'disabled')}${btn('manage:'+id,'授权管理','','link')}</div>
     </article>`).join('')}</div>`;
 }
 function hostPage(){
@@ -867,7 +867,7 @@ function hostPage(){
   return `<div class="stack"><section class="card pad">${topLine('监控优先级',btn('pair','配对主机','add','btn',canEdit()?'':'disabled'))}
     <div class="between wrap"><p class="muted">拖动或用箭头排序。点击在线状态可模拟离线和自动回切。</p>${select('manual',manual,dev.manual,'指定监控主机')}</div>
     <div class="list">${ordered||'<p>暂无已授权主机。</p>'}</div>
-    <div class="inline-info">${dev.legacy?'旧版设备仅展示示例主机，升级后可以单独授权和排序。':!yes()?'当前设备离线，仅可查看。':active==null?'无可用主机，显示时钟天气。':'当前显示 '+hosts[active].name+(dev.manual>=0&&dev.manual!==active?'，指定主机恢复后自动切回。':dev.manual<0?'，优先级更高的主机恢复后自动切回。':'，已手动指定。')}</div>
+    <div class="inline-info">${!yes()?'当前设备离线，仅可查看。':active==null?'无可用主机，显示时钟天气。':'当前显示 '+hosts[active].name+(dev.manual>=0&&dev.manual!==active?'，指定主机恢复后自动切回。':dev.manual<0?'，优先级更高的主机恢复后自动切回。':'，已手动指定。')}</div>
   </section><section class="card pad">${topLine('显卡与采集',select('hostTab',hosts.map(v=>v.name),s.hostTab,'选择电脑'))}
     <div class="between wrap"><span class="muted">${h.os} · ${h.model} · 示例数据</span>${select('gpu',Object.assign({'-1':'自动 · 独显优先'},Object.fromEntries(h.gpus.map((g,i)=>[i,g[0]]))),h.gpu,'指定显卡')}</div>
     <div class="list">${h.gpus.map(g=>`<div class="field"><div class="grow"><h3>${g[0]} ${gpu(h)===g?'<small class="blue">已选用</small>':''}</h3><small>${g[1]}</small></div><span>负载 ${g[2]==null?'N/A':g[2]+'%'}</span><span>温度 ${temp(g[3])}</span><span>${g[4]}</span></div>`).join('')}</div>
@@ -876,25 +876,25 @@ function hostPage(){
 }
 
 function networkPage(){
-  const dev=d(),pairMessage=dev.legacy?'旧版 Pico W 仅支持 USB 与热点配网。':yes()?'设备在线，可用已授权的电脑更换网络。':'设备离线，可使用热点或手机配网。';
+  const dev=d(),pairMessage=yes()?'设备在线，可用已授权的电脑更换网络。':'设备离线，可使用热点或手机配网。';
   return `<section class="grid"><div class="stack"><div class="card pad">
     ${topLine('当前网络',pill())}
     ${detail('wifi','Wi-Fi',yes()?dev.net:'未连接')}${detail('ip','动态 IP',ip(dev))}
     ${detail('pin','设备 ID',dev.id)}
     <div class="line" style="margin:14px 0"></div>
     <p class="muted">${pairMessage}</p>
-    <div class="actions" style="margin-top:16px">${btn('provision:online','在线换网','wifi','primary',!yes()||dev.legacy?'disabled':'')}
+    <div class="actions" style="margin-top:16px">${btn('provision:online','在线换网','wifi','primary',!yes()?'disabled':'')}
     ${btn('provision:ap','热点向导','devices')}${dev.pico?btn('provision:usb','USB 配网','USB'):''}</div>
   </div>
-  ${dev.legacy?'':`<article class="card pad stack"><h2>手机扫码</h2>
+  <article class="card pad stack"><h2>手机扫码</h2>
     <p>电脑没有无线网卡时，可用手机扫码连接设备热点。手机接入后，设备会显示配网页二维码。</p>
     <div class="inline-info">${dev.pico?'Pico W 无需按键。首次无配置时立即进入配网。Wi-Fi 持续断开 2 分钟后重新开放热点，10 分钟无人操作时尝试恢复旧网络。':'ET700 可长按「活动」键打开配网。试连失败会保留原网络。'}</div>
-    <div class="actions">${btn('provision:phone','演示手机配网','phone')}${dev.pico?btn('lost','模拟断网 2 分钟','wifi'):''}</div></article>`}</div>
-    ${dev.legacy?'<aside class="card pad stack"><h2>旧版配网</h2><p>可选 USB 或热点向导。升级固件后可用手机扫码和在线换网。</p></aside>':`<aside class="card pad stack">${topLine('配网画面',`<small>${dev.model} · 演示</small>`)}
+    <div class="actions">${btn('provision:phone','演示手机配网','phone')}${dev.pico?btn('lost','模拟断网 2 分钟','wifi'):''}</div></article></div>
+    <aside class="card pad stack">${topLine('配网画面',`<small>${dev.model} · 演示</small>`)}
       <div class="displaybox">${framed(dev,dev.theme,'qr',s.qr)}</div>
       ${tabs({1:'① 连接热点',2:'② 打开网页'},String(s.qr),'qr')}
       <p class="muted">演示码只包含步骤文字，扫描不会更改网络。</p>
-    </aside>`}</section>`;
+    </aside></section>`;
 }
 function settings(){
   return `<div class="stack"><section class="card pad">${topLine('应用设置')}
@@ -915,7 +915,7 @@ function settings(){
 }
 function diagnostics(){
   return `<div class="stack"><section class="card pad">${topLine('连接概况','<small>模拟检查</small>')}
-    ${devices.map(dev=>detail('devices',esc(dev.name)+' · '+dev.id,dev.online?`${ip(dev)}　${dev.legacy?'旧版兼容':'在线'}`:'离线')).join('')}
+    ${devices.map(dev=>detail('devices',esc(dev.name)+' · '+dev.id,dev.online?`${ip(dev)}　在线`:'离线')).join('')}
     ${detail('chip','本机 GPU',gpu(hosts[0])[0])}${detail('diag','本机采集',s.paused?'已暂停':'运行中')}</section>
     <section class="card pad">${topLine('本次演示记录','<small>仅保存在页面内</small>')}<div class="list">
     ${logs.map(([time,msg])=>`<div class="log"><span class="muted">${time}</span><span>${esc(msg)}</span></div>`).join('')}</div></section></div>`;
@@ -1118,12 +1118,6 @@ function action(value){
       const name=$('#rename').value.trim();
       if(!name){$('#rename').focus();return}
       devices[id].name=name;dismiss();render();notify('演示名称已更新');break;
-    }
-    case 'legacy':{
-      const item=devices[id];
-      item.legacy=!item.legacy;
-      if(item.legacy){item.saved=item.theme;item.theme='E'}else item.theme=item.saved;
-      resetPreview();render();notify(item.legacy?'旧版模拟 · 仅 NOVA 01、USB 和热点配网可用。':'新版能力已恢复。');break;
     }
     case 'toggle':case 'change-ip':{
       const item=devices[id];
