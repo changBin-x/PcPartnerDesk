@@ -19,7 +19,7 @@ ERRORS = {
 
 
 def candidate(packet, ip):
-    """广播只产生候选地址。旧 Pico 的临时记录不持有配对和写入能力。"""
+    """只接收带稳定身份的设备广播，候选地址须经配对或认证读回。"""
     if len(packet) > 2048:
         return None
     try:
@@ -38,18 +38,16 @@ def candidate(packet, ip):
         stable = obj.get("device")
         version = obj.get("cmdset", 0)
         stable_ok = isinstance(stable, str) and re.fullmatch(r"PICO-[0-9A-F]{16}", stable)
-        modern = bool(stable_ok and isinstance(version, int) and version >= 3)
-        if not modern and (stable or version == 3):
+        if not stable_ok or type(version) is not int or version < 3:
             return None
         return {
-            "id": stable if modern else "legacy-" + ip,
+            "id": stable,
             "kind": "pico",
             "ip": ip,
             "model": "Pico W",
-            "legacy": not modern,
             "fw": str(obj.get("fw", ""))[:32],
             "theme": "EABCD"[obj["th"]],
-            "cmdset": version if modern else 0,
+            "cmdset": version,
         }
     return None
 
@@ -235,8 +233,6 @@ class Fleet:
                 self.nodes.pop(device, None)
                 self.config.save()
             return "已移除本机记录，设备端授权需另行撤销"
-        if node.get("legacy"):
-            raise ValueError("旧固件仅兼容监控与配网，请先升级")
         if op != "get" and (not node["seen"] or time.monotonic() - node["seen"] >= TTL):
             raise ValueError("设备不在线，未保存待执行的修改")
         ip = node["ip"] = probe_ip or node["ip"]

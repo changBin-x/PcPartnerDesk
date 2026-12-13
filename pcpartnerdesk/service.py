@@ -48,9 +48,7 @@ class Service:
                 prefs = self.config.public()
             active = now - max(self.last_ui, self.net.last_request) < 6 or (
                 not prefs["paused"]
-                and any(
-                    n["online"] and (n["paired"] or prefs["legacy"]) for n in self.fleet.view()
-                )
+                and any(n["online"] and n["paired"] for n in self.fleet.view())
             )
             try:
                 m = sampler.collect(prefs)
@@ -90,7 +88,7 @@ class Service:
             not isinstance(values, dict)
             or not values
             or not set(values)
-            <= {"gpu", "nic", "appearance", "background", "autostart", "paused", "legacy"}
+            <= {"gpu", "nic", "appearance", "background", "autostart", "paused"}
         ):
             raise ValueError("未知设置")
         with self.fleet.lock:

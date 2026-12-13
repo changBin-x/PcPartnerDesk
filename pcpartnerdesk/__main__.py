@@ -18,17 +18,6 @@ def run(options):
 
     config = Config()
     service = Service(config)
-    if (
-        not options.headless
-        and config.data.get("imported")
-        and not config.data.get("startup_migrated")
-    ):
-        try:
-            startup.autostart(config.data["autostart"])
-            config.data["startup_migrated"] = True
-            config.save()
-        except OSError:
-            service.net.issues.append("自启动迁移未完成，请在设置中重新选择")
     service.start()
     signal.signal(signal.SIGTERM, lambda *_: service.stop.set())
     signal.signal(signal.SIGINT, lambda *_: service.stop.set())

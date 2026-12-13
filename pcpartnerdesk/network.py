@@ -31,7 +31,7 @@ def broadcasts():
 
 
 class MetricsHandler(BaseHTTPRequestHandler):
-    """ET700 只读旧协议，管理端口从不对局域网暴露。"""
+    """ET700 已配对设备只读指标，管理端口从不对局域网暴露。"""
 
     def setup(self):
         self.request.settimeout(3)
@@ -64,7 +64,7 @@ class MetricsHandler(BaseHTTPRequestHandler):
 
 
 class Network:
-    """一个后台管理所有网卡，丢弃畸形广播，授权通道与旧数据通道分离。"""
+    """一个后台管理所有网卡，丢弃畸形广播，授权通道与数据通道分离。"""
 
     def __init__(self, fleet, bind="0.0.0.0", discovery=38700, http=38701):
         self.fleet = fleet
@@ -83,12 +83,12 @@ class Network:
             self.http = ThreadingHTTPServer((bind, http), MetricsHandler)
             self.http.partner = self
         except OSError:
-            self.issues.append("HTTP 指标端口被占用，检查旧 Agent")
+            self.issues.append("HTTP 指标端口被占用，请检查是否有其他服务正在监听")
         try:
             self.discovery = self._bind(bind, discovery)
         except OSError:
             self.discovery = None
-            self.issues.append("发现端口被占用，检查旧 Agent")
+            self.issues.append("发现端口被占用，请检查是否有其他服务正在监听")
         self.thread = threading.Thread(target=self._loop, daemon=True, name="discovery")
 
     def _bind(self, host, port):
@@ -111,7 +111,7 @@ class Network:
     def allow(self, ip):
         if not ipaddress.ip_address(ip).is_private:
             return False
-        return self.settings["legacy"] or any(
+        return any(
             n["kind"] == "et" and n["online"] and n["paired"] and n["ip"] == ip
             for n in self.fleet.view()
         )
@@ -173,11 +173,6 @@ class Network:
                 if key and n["id"] not in self._sending:
                     self._sending.add(n["id"])
                     self.fleet.workers.submit(self._send, n, key, packet)
-            elif n.get("legacy") and self.settings["legacy"]:
-                try:
-                    self.probe.sendto(packet, (n["ip"], 8765))
-                except OSError:
-                    continue
 
     def _send(self, node, key, packet):
         try:

@@ -9,7 +9,7 @@ from cryptography.exceptions import InvalidTag
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon, QImage
 
-from . import almanac, ipc
+from . import __version__, almanac, ipc
 
 UI = Path(__file__).parent / "ui"
 
@@ -116,6 +116,7 @@ def window():
 
     QQuickStyle.setStyle("Fusion")
     app = QGuiApplication([sys.argv[0]])
+    app.setApplicationVersion(__version__)
     app.setWindowIcon(QIcon(str(UI / "logo.svg")))
     engine = QQmlApplicationEngine()
     bridge = Bridge()

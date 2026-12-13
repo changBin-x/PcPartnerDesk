@@ -10,7 +10,21 @@ See your computer’s CPU, GPU, memory, and network activity on a small display 
 
 ## Quick start
 
-This is a **2.0.0 development build**. The app has been tested with a physical ET700 on Ubuntu 24.04 x86_64. Build instructions are available for Windows 11 x64 and Ubuntu ARM64. Testing on those platforms is still pending.
+### Ubuntu 24.04 · amd64 package
+
+[Download v2.0.0-rc.1](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.1) · [Changelog in Chinese](CHANGELOG.md)
+
+Download the `.deb` and `SHA256SUMS` to the same directory. Quit any running companion app or metrics service, then run these commands there.
+
+```sh
+sha256sum -c SHA256SUMS &&
+sudo apt install ./pcpartnerdesk-2.0.0-rc.1-ubuntu24.04-amd64.deb
+pcpartnerdesk
+```
+
+### Run from source
+
+Windows 11 x64 and Ubuntu ARM64 builds still need testing on their respective platforms.
 
 To run from source, install Git and Python 3.10 or later. If you already have the source, open the repository root and skip to your platform below.
 
@@ -19,7 +33,7 @@ git clone https://github.com/changBin-x/PcPartnerDesk.git
 cd PcPartnerDesk
 ```
 
-### Ubuntu
+#### Ubuntu
 
 ```sh
 python3 -m venv ../desk-venv
@@ -27,7 +41,7 @@ python3 -m venv ../desk-venv
 ../desk-venv/bin/pcpartnerdesk
 ```
 
-### Windows 11 · PowerShell
+#### Windows 11 · PowerShell
 
 This example uses Python 3.12.
 
@@ -41,7 +55,7 @@ py -3.12 -m venv ..\desk-venv
 
 ## Connect your first display
 
-Your display needs compatible firmware. If it is already on your network, start at step 2.
+ET700 requires firmware with Desk pairing. Pico W requires command set 3 or later. If it is already on your network, start at step 2.
 
 1. **Set up Wi-Fi.** Open **网络配网** (Wi-Fi setup). Follow the phone QR instructions or connect your computer to the device hotspot. Pico W also supports USB setup. The destination network must support 2.4 GHz. Switching to a hotspot temporarily disconnects your computer from Wi-Fi. The wizard tries to restore the previous connection afterward. Only use an open hotspot in a trusted environment because setup credentials travel in plain text.
 2. **Discover the display.** Connect the computer and display to the same local network. In **我的设备** (My devices), click **发现** (Discover) and select the display.
@@ -65,7 +79,7 @@ Open **屏幕主题** (Display themes) and click **对比** (Compare) to view **
 
 - Pair each computer separately. In **主机管理** (Host management), drag computers into priority order and save, or select a preferred computer. If that computer goes offline, the display can switch to the next available one.
 - Each computer can select its GPU and network adapter automatically or use your choices. Available Intel, AMD, and NVIDIA readings depend on the driver. Desk shows GPU utilization and video memory usage separately and displays `N/A` for unavailable readings. On Ubuntu, a local X11 session can supply graphics utilization through NV-CONTROL for some older NVIDIA cards.
-- If discovery fails, check for wireless client isolation and open **诊断** (Diagnostics) to look for ports in use by an older service. Legacy monitoring is off by default. Enabling it allows unpaired devices on the local network to read computer metrics.
+- If discovery fails, check for wireless client isolation and open **诊断** (Diagnostics) to check for port conflicts. Only paired, online displays receive metrics. Use ET700’s HTTP metrics channel on trusted networks only.
 
 ### Launch options
 
@@ -79,9 +93,9 @@ In **设置** (Settings), enable **关闭窗口后继续采集** to keep collect
 | `pcpartnerdesk --once` | Print one sample. Check computer and network adapter names before sharing it. |
 | `pcpartnerdesk --stop` | Stop the service and close the window for the current user. |
 
-### Migration and privacy
+### Settings and privacy
 
-On first launch, Desk tries to import network adapter, pause, and startup preferences from the older PcPartner client. It leaves the old settings intact. Pair each display again. The earlier clients remain in `agent/` in UsefulPanel and `companion/` in PcPartnerWithRpiPicoW.
+Desk keeps its own pairings and preferences. It ignores the former PcPartner settings. On first use, select your network adapter, configure startup preferences and pair each display.
 
 Settings live in `%LOCALAPPDATA%\PcPartnerDesk` on Windows and `$XDG_CONFIG_HOME/PcPartnerDesk` or `~/.config/PcPartnerDesk` on Linux. Keep your configuration directory, pairing credentials, and any firmware containing keys private.
 
@@ -89,7 +103,7 @@ Settings live in `%LOCALAPPDATA%\PcPartnerDesk` on Windows and `$XDG_CONFIG_HOME
 
 Additional documentation and the interactive prototype are in Chinese.
 
-[Requirements](docs/requirements.md) · [Architecture and migration](docs/architecture.md) · [Test results](docs/validation.md) · [Packaging](packaging/README.md) · [Interactive prototype](https://github.com/changBin-x/PcPartnerDesk/tree/review/ui-v2/docs/ui_preview)
+[Requirements](docs/requirements.md) · [Architecture](docs/architecture.md) · [Test results](docs/validation.md) · [Packaging](packaging/README.md) · [Interactive prototype](https://github.com/changBin-x/PcPartnerDesk/tree/review/ui-v2/docs/ui_preview)
 
 PcPartnerDesk is licensed under the [GNU GPL v3](LICENSE). Third-party components retain their respective licenses.
 

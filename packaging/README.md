@@ -26,7 +26,13 @@ py -3.12 -m venv ..\venv
 ..\venv\Scripts\python.exe packaging\build.py --arch windows-x64 --output ..\packages
 ```
 
-可追加 `--iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"` 指定编译器。安装程序仅面向当前用户，沿用 Pico W 旧版的 AppId、安装目录、可执行文件名和单实例互斥量。覆盖安装前先退出旧应用。脚本保留旧配置、旧自启动偏好和其他软件，应用负责处理设置迁移。发行前在干净环境和 1.x 升级环境分别验证登录启动、无头模式、托盘、窗口、卸载与配置保留。
+可追加 `--iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"` 指定编译器。安装程序仅面向当前用户。安装前退出正在运行的应用，使用 Desk 自身的设置。发行前验证登录启动、无头模式、托盘、窗口、卸载与配置保留。
+
+## Ubuntu 发布
+
+1. 在 `main` 更新 `pcpartnerdesk/__init__.py` 中的版本和 [更新日志](../CHANGELOG.md)。Python 发行元数据与关于页都读取同一版本。
+2. 从已测试的 `main` 提交构建。Debian 候选版使用 `~rc` 后缀，使正式版可以正常升级。核对架构、版本和依赖，解包检查 `/usr/share/doc/pcpartnerdesk/CHANGELOG.md` 与仓库内容一致。
+3. 使用该提交创建版本标签，上传安装包、`SHA256SUMS` 和 `CHANGELOG.md`。将当期变更写入发布说明，候选版标记为预发布。下载后再核对校验和。
 
 ## 验收
 
