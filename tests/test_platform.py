@@ -3,6 +3,7 @@
 import datetime as dt
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,6 +45,19 @@ def test_linux_amd(tmp_path, monkeypatch):
     assert reading["load"] == 0 and reading["used"] == 256 and reading["discrete"]
 
 
+def test_windows_adapter_types():
+    """高预留显存核显、独显和借用独显名称的间接显示设备。"""
+    amd = SimpleNamespace(vendor=0x1002, dedicated=4079 * gpu.MIB)
+    nvidia = SimpleNamespace(vendor=0x10DE, dedicated=12113 * gpu.MIB)
+    assert win_gpu._graphics_kind(amd, 0x2323) is False
+    assert win_gpu._graphics_kind(nvidia, 0x31B) is True
+    assert win_gpu._graphics_kind(nvidia, 0x342) is None
+    assert win_gpu._graphics_kind(nvidia, 0x343) is None
+    assert win_gpu._graphics_kind(nvidia, 0x05) is None
+    assert win_gpu._graphics_kind(nvidia, None) is True
+    assert win_gpu._graphics_kind(SimpleNamespace(vendor=0x8086, dedicated=0), 1) is False
+
+
 def test_windows_counters():
     keys = ["luid_0x00000000_0x0000000" + str(i) for i in range(3)]
     devices = {k: gpu.card(k, name) for k, name in zip(keys, ["Intel", "AMD", "NVIDIA"])}
@@ -58,6 +72,17 @@ def test_windows_counters():
     )
     assert [g["load"] for g in readings] == [0, 62, None]
     assert [g["used"] for g in readings] == [None, None, 2]
+
+
+def test_disk_usage_uses_native_string(monkeypatch):
+    """Windows 的 psutil 磁盘接口只接受字符串路径。"""
+
+    def disk_usage(path):
+        assert isinstance(path, str)
+        return SimpleNamespace(percent=41.5)
+
+    monkeypatch.setattr(metrics.psutil, "disk_usage", disk_usage)
+    assert metrics.Sampler().collect({})["disk"] == 42
 
 
 @pytest.mark.parametrize("load", [0, 100, None])

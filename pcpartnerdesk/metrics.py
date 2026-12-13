@@ -117,7 +117,7 @@ class Sampler:
             "used": (mem.total - mem.available) // 1048576,
             "total": mem.total // 1048576,
             "ram": round(mem.percent),
-            "disk": round(psutil.disk_usage(Path.home()).percent),
+            "disk": round(psutil.disk_usage(str(Path.home())).percent),
             "up": int(time.time() - self.boot),
             "nic": nic,
             "nics": nics,

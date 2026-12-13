@@ -34,6 +34,54 @@ def _method(ptr, index, *args):
     return c.WINFUNCTYPE(c.c_long, c.c_void_p, *args)(table[index])
 
 
+class _OpenAdapter(c.Structure):
+    _fields_ = [("low", w.DWORD), ("high", w.DWORD), ("handle", w.UINT)]
+
+
+class _QueryAdapter(c.Structure):
+    _fields_ = [
+        ("handle", w.UINT),
+        ("kind", w.UINT),
+        ("data", c.c_void_p),
+        ("size", w.UINT),
+    ]
+
+
+def _adapter_flags(d):
+    """按 DXGI 的 LUID 读取 D3DKMT_ADAPTERTYPE，只在初始化时查询一次。"""
+    try:
+        api = c.windll.gdi32
+        query = api.D3DKMTQueryAdapterInfo
+        close = api.D3DKMTCloseAdapter
+        adapter = _OpenAdapter(d.low, d.high, 0)
+        if api.D3DKMTOpenAdapterFromLuid(c.byref(adapter)):
+            return None
+    except AttributeError:
+        return None
+    try:
+        flags = w.UINT()
+        # KMTQAITYPE_ADAPTERTYPE = 15，返回一个 32 位标志字。
+        info = _QueryAdapter(adapter.handle, 15, c.addressof(flags), c.sizeof(flags))
+        if query(c.byref(info)) == 0:
+            return flags.value
+        return None
+    finally:
+        close(c.byref(w.UINT(adapter.handle)))
+
+
+def _graphics_kind(d, flags):
+    """None 表示不是可渲染的显卡。无法查询时保留 DXGI 的兼容判断。"""
+    if flags is not None:
+        render, software, discrete, integrated, indirect = 1, 4, 16, 32, 64
+        if not flags & render or flags & (software | indirect):
+            return None
+        if flags & integrated:
+            return False
+        if flags & discrete:
+            return True
+    return d.dedicated >= 1024 * MIB or d.vendor == 0x10DE
+
+
 def adapters():
     factory = c.c_void_p()
     guid = uuid.UUID("770aae78-f26f-4dba-a829-253c83d1b387").bytes_le
@@ -49,13 +97,14 @@ def adapters():
                 d = _Desc()
                 if _method(ptr, 10, c.c_void_p)(ptr, c.byref(d)) or d.flags & 2:
                     continue
+                discrete = _graphics_kind(d, _adapter_flags(d))
+                if discrete is None:
+                    continue
                 luid = f"luid_0x{d.high:08x}_0x{d.low:08x}"
                 base = f"pci-{d.vendor:04x}-{d.device:04x}-{d.subsys:08x}"
                 # 同型多卡需要区分。LUID 只在本次系统启动期间用于匹配计数器。
                 ordinal = sum(g["id"].startswith(base) for g in results.values())
-                g = card(
-                    f"{base}-{ordinal}", d.name, d.dedicated >= 1024 * MIB or d.vendor == 0x10DE
-                )
+                g = card(f"{base}-{ordinal}", d.name, discrete)
                 if d.dedicated:
                     g["total"] = d.dedicated // MIB
                 results[luid] = g
