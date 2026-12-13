@@ -308,10 +308,16 @@ class Fleet:
             payload["target"] = request["target"]
         else:
             raise ValueError("当前固件未提供该能力")
+        missing_ack = False
         try:
             reply = call(payload)
             if op == "wifi" and not pico and reply.get("pending") is not True:
                 raise ValueError("设备未确认试连请求")
+        except TimeoutError:
+            if not pico or op != "set":
+                raise
+            # 写入可能已落盘。只读回状态，不重复发送修改。
+            missing_ack = True
         except ValueError as exc:
             if str(exc) == "conflict":
                 self._accept(node, call({"cmd": "get"}), token)
@@ -322,8 +328,15 @@ class Fleet:
             return "已请求试连，等待同一设备重新上线"
         if op == "revoke" and request["target"] == host:
             return self._perform(device, {"op": "forget"}, None)
-        updated = call({"cmd": "get"})
+        try:
+            updated = call({"cmd": "get"})
+        except TimeoutError as exc:
+            if pico and op == "set":
+                raise ValueError("写后读回超时，保存结果未确认，请先读取配置") from exc
+            raise
         self._accept(node, updated, token)
+        if missing_ack and updated["revision"] != node["revision"] + 1:
+            raise ValueError("未收到保存回执，已读回当前配置，请核对后再操作")
         if op == "set" and any(updated.get(k) != v for k, v in values.items()):
             raise ValueError("写后读回不一致，请核对设备状态")
         return "设备已保存，读回校验通过"

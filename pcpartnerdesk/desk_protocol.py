@@ -35,10 +35,10 @@ def _identity(device: str, host: str) -> tuple[bytes, bytes]:
     return bytes.fromhex(device[5:]), bytes.fromhex(host)
 
 
-def _exchange(ip: str, payload: bytes, expect: bytes | None) -> bytes:
+def _exchange(ip: str, payload: bytes, expect: bytes | None, timeout: float = 5) -> bytes:
     """对端和请求各自校验。写操作超时后，调用方先读回确认。"""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.settimeout(5)
+        sock.settimeout(timeout)
         sock.connect((ip, _PORT))
         sock.send(payload)
         if expect is None:
@@ -54,7 +54,14 @@ def _exchange(ip: str, payload: bytes, expect: bytes | None) -> bytes:
 def _hello(ip, device, host, begin=False):
     key = (ip, device, host)
     ident = _IDENT.pack(b"PD2", b"B" if begin else b"H", *_identity(device, host))
-    data = _exchange(ip, ident, ident[:3] + ident[3:4].lower() + ident[4:])
+    expected = ident[:3] + ident[3:4].lower() + ident[4:]
+    # 普通握手无副作用。配对窗口只能由用户显式开启一次。
+    try:
+        data = _exchange(ip, ident, expected, timeout=5 if begin else 1)
+    except TimeoutError:
+        if begin:
+            raise
+        data = _exchange(ip, ident, expected, timeout=4)
     if len(data) != (73 if begin else 8):
         raise ValueError("设备握手应答长度不符")
     with _lock:
@@ -67,7 +74,7 @@ def begin_pair(ip: str, device: str, host: str) -> None:
     _hello(ip, device, host, True)
 
 
-def _seal(ip, device, host, boot, token, kind, data, public=b""):
+def _seal(ip, device, host, boot, token, kind, data, public=b"", *, timeout=5):
     global _serial
     if len(token) != 32 or not (0 < len(data) <= 512):
         raise ValueError("密钥或报文长度不符")
@@ -82,7 +89,7 @@ def _seal(ip, device, host, boot, token, kind, data, public=b""):
         _exchange(ip, packet, None)
         return None
     expected = b"PD2R" + header[4:]
-    response = _exchange(ip, packet, expected)
+    response = _exchange(ip, packet, expected, timeout=timeout)
     if len(response) < 28:
         raise ValueError("设备应答不完整")
     try:
@@ -119,7 +126,14 @@ def request(ip: str, device: str, host: str, token_hex: str, command_dict: dict)
         command_dict, ensure_ascii=False, separators=(",", ":"), allow_nan=False
     ).encode()
     boot = _hello(ip, device, host)
-    return _seal(ip, device, host, boot, bytes.fromhex(token_hex), b"C", data)
+    token = bytes.fromhex(token_hex)
+    if command_dict.get("cmd") != "get":
+        return _seal(ip, device, host, boot, token, b"C", data)
+    # 每次重新封装，避免终端将已处理但应答丢失的读取当作重复帧。
+    try:
+        return _seal(ip, device, host, boot, token, b"C", data, timeout=1)
+    except TimeoutError:
+        return _seal(ip, device, host, boot, token, b"C", data, timeout=4)
 
 
 def send_metrics(ip: str, device: str, host: str, token_hex: str, packet: bytes) -> None:
