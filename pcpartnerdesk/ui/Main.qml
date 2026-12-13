@@ -610,7 +610,7 @@ ApplicationWindow {
                     }
                     Rule {}
                     Detail {label:"开发者邮箱";value:"bin_chang@qq.com"}
-                    Detail {label:"开源仓库";value:"https://github.com/changBin-x/PcPartnerDesk    ·    待公开"}
+                    Detail {label:"开源仓库";value:"https://github.com/changBin-x/PcPartnerDesk"}
                 }
                 GridLayout {
                     visible:page===0||page===5;columns:4;columnSpacing:12;Layout.fillWidth:true
