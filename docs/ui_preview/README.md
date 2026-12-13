@@ -13,7 +13,7 @@ python3 -B docs/ui_preview/sync_preview.py
 在运行服务的远程主机上用浏览器打开以下页面。
 
 - [Desk 监控台](http://127.0.0.1:18731/) 可用预览区的城市下拉框切换天气。选择「模拟主机离线」可查看独立运行时的主页。
-- [Desk 设置](http://127.0.0.1:18731/?variant=settings) 的「关于 PcPartnerDesk」列出开发者邮箱和标为「待公开」的开源仓库地址。邮箱链接交由系统邮件程序处理。
+- [Desk 设置](http://127.0.0.1:18731/?variant=settings) 的「关于 PcPartnerDesk」列出开发者邮箱和[公开的 GitHub 仓库](https://github.com/changBin-x/PcPartnerDesk)。邮箱链接交由系统邮件程序处理。
 - [ET700 独立预览](http://127.0.0.1:18731/et700.html?env=offline) 直接读取同级 UsefulPanel 仓库的 `docs/ui_preview/et700_ui_preview.html`。双击该文件可离线模拟。主机离线时 Wi-Fi 仍可用。模拟断开 Wi-Fi 将暂停同步并保留上次位置。
 - [天气位置](http://127.0.0.1:18731/et700.html?page=location) 也可从终端主页长按「卖点」1.5 秒进入。「价签」「卖点」上下选择，「活动」确认，「返回」退一级。手动选城依次选择省级地区和城市，切回自动恢复示例。长按「活动」仍用于配网。
 
