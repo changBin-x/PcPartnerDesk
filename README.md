@@ -14,13 +14,13 @@ python3 -m venv ../desk-venv
 
 在 Windows 11 x64 使用 `py -3.12 -m venv ..\desk-venv` 和 `..\desk-venv\Scripts\python.exe -m pip install ".[desktop]"`，随后运行 `..\desk-venv\Scripts\pcpartnerdesk.exe`。原生安装包的构建方法见[打包说明](packaging/README.md)。Windows 与 Ubuntu ARM64 仍需平台验收。
 
-| 入口 | 用途 |
-| --- | --- |
-| `pcpartnerdesk` | 打开窗口，再次运行会请求激活已有窗口 |
-| `pcpartnerdesk --tray` | 仅启动托盘，适合登录自启 |
+| 入口                       | 用途                                                        |
+| -------------------------- | ----------------------------------------------------------- |
+| `pcpartnerdesk`            | 打开窗口，再次运行会请求激活已有窗口                        |
+| `pcpartnerdesk --tray`     | 仅启动托盘，适合登录自启                                    |
 | `pcpartnerdesk --headless` | 无 Qt 的后台模式。纯后台可用 `python -m pip install .` 安装 |
-| `pcpartnerdesk --once` | 终端输出一份本机指标，含主机名与网卡名，分享前请检查 |
-| `pcpartnerdesk --stop` | 停止当前用户的后台与窗口 |
+| `pcpartnerdesk --once`     | 终端输出一份本机指标，含主机名与网卡名，分享前请检查        |
+| `pcpartnerdesk --stop`     | 停止当前用户的后台与窗口                                    |
 
 ## 第一次连接
 
@@ -40,4 +40,4 @@ Ubuntu 默认读取驱动和 DRM 计数。部分旧款 NVIDIA 显卡在 `nvidia-
 - 初次启动从旧版 PcPartner 配置导入网卡、暂停和自启偏好，旧文件原样保留。设备需重新配对。Windows 使用当前用户的 `%LOCALAPPDATA%\PcPartnerDesk`，Linux 使用 `$XDG_CONFIG_HOME/PcPartnerDesk` 或 `~/.config/PcPartnerDesk`。勿分享配置目录、临时码和私有固件。
 - [架构与迁移](docs/architecture.md) · [产品验收范围](docs/requirements.md) · [测试与实测范围](docs/validation.md)。交互评审页保留在 `review/ui-v2` 分支的 `docs/ui_preview/`，和原生程序独立。
 
-开发者邮箱为 bin_chang@qq.com。开源仓库 `https://github.com/changBin-x/PcPartnerDesk` 待公开。
+开发者邮箱为 bin_chang@qq.com。开源仓库 `https://github.com/changBin-x/PcPartnerDesk` 。
