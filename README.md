@@ -10,6 +10,19 @@
 
 ## 快速开始
 
+### Windows 11 · x64 安装包
+
+[下载 v2.0.0-rc.2 候选版](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.2) · [更新日志](CHANGELOG.md)
+
+下载 `pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe` 和 `SHA256SUMS`。安装包未签名。请在下载目录用 PowerShell 核对 SHA-256，确认一致再安装。
+
+```powershell
+(Get-FileHash .\pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe -Algorithm SHA256).Hash
+Get-Content .\SHA256SUMS
+```
+
+升级前先从托盘退出旧版。双击安装包，按英文向导为当前用户安装。无需另装 Python 或 Qt。在开始菜单搜索「电脑桌面伴侣」启动。默认安装到 `%LOCALAPPDATA%\Programs\PcPartnerDesk`，卸载保留用户配置。
+
 ### Ubuntu 24.04 · amd64 安装包
 
 [下载 v2.0.0-rc.1 候选版](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.1) · [更新日志](CHANGELOG.md)
@@ -24,7 +37,7 @@ pcpartnerdesk
 
 ### 从源码运行
 
-Windows 11 x64 和 Ubuntu ARM64 已有构建流程，仍待对应平台实测。
+Ubuntu ARM64 已有构建流程，仍待真机验证。
 
 从源码运行需要 Git 和 Python 3.10 或更高版本。如果已下载源码，直接在仓库根目录执行对应平台的命令。
 

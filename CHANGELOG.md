@@ -1,5 +1,27 @@
 # PcPartnerDesk 更新日志
 
+## v2.0.0-rc.2 · 2026-12-13
+
+首个 Windows 11 x64 候选安装包，应用内版本为 `2.0.0rc2`。包含 Python 和 Qt 运行时，安装到当前用户。Ubuntu 24.04 amd64 请继续使用 [v2.0.0-rc.1](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.1)。
+
+### 修复与改进
+
+- 修复 Windows 磁盘采样的路径类型错误，恢复主机指标采集与窗口数据刷新。
+- 识别 AMD 集成显卡和 NVIDIA 独立显卡，过滤借用显卡名称的虚拟显示设备。驱动没有提供的温度等读数显示为 `N/A`。
+- ET700 主页预览按北京时间逐分钟更新月相图案和照亮比例。使用从设备算法生成的 2025–2035 年离线数据，无需额外联网。
+- 安装目录包含 `CHANGELOG.md`、`LICENSE` 和 `notices`。配置独立保存在 `%LOCALAPPDATA%\PcPartnerDesk`。
+
+### 安装与升级
+
+从本次发布下载 `pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe` 和 `SHA256SUMS`。本版未签名。请在下载目录打开 PowerShell，确认两行哈希值相同后再运行安装程序。
+
+```powershell
+(Get-FileHash .\pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe -Algorithm SHA256).Hash
+Get-Content .\SHA256SUMS
+```
+
+升级前从托盘退出旧版。安装向导使用英文，安装后从开始菜单打开「电脑桌面伴侣」。如需卸载，请先关闭应用内的登录启动，再退出托盘，从 Windows 的「设置 → 应用 → 已安装的应用」卸载。卸载保留用户配置。
+
 ## v2.0.0-rc.1 · 2026-12-13
 
 这是首个 Ubuntu 24.04 **amd64** 候选发布包。仅适用于 x86_64 电脑。应用内含 Python 和 Qt 运行时。

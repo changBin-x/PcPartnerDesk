@@ -10,6 +10,19 @@ See your computer’s CPU, GPU, memory, and network activity on a small display 
 
 ## Quick start
 
+### Windows 11 · x64 installer
+
+[Download v2.0.0-rc.2](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.2) · [Changelog in Chinese](CHANGELOG.md)
+
+Download `pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe` and `SHA256SUMS`. The installer is unsigned. In PowerShell, run these commands in the download folder and check that the hashes match before installing.
+
+```powershell
+(Get-FileHash .\pcpartnerdesk-2.0.0-rc.2-windows-x64-setup.exe -Algorithm SHA256).Hash
+Get-Content .\SHA256SUMS
+```
+
+Exit the previous version from the system tray before upgrading. Double-click the installer and follow the English wizard. It installs Python and Qt with the app for the current user under `%LOCALAPPDATA%\Programs\PcPartnerDesk` by default. Open **电脑桌面伴侣** from the Start menu. Uninstalling keeps your settings.
+
 ### Ubuntu 24.04 · amd64 package
 
 [Download v2.0.0-rc.1](https://github.com/changBin-x/PcPartnerDesk/releases/tag/v2.0.0-rc.1) · [Changelog in Chinese](CHANGELOG.md)
@@ -24,7 +37,7 @@ pcpartnerdesk
 
 ### Run from source
 
-Windows 11 x64 and Ubuntu ARM64 builds still need testing on their respective platforms.
+Ubuntu ARM64 still needs testing on hardware.
 
 To run from source, install Git and Python 3.10 or later. If you already have the source, open the repository root and skip to your platform below.
 

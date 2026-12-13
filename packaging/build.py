@@ -84,7 +84,7 @@ def include_notices(bundle: Path) -> None:
 
 def freeze(work: Path, windows: bool) -> Path:
     """保留独立 Qt 共享库。目录模式启动时无需解压到临时目录。"""
-    for resource in ("Main.qml", "Panel.js", "logo.svg", "almanac.gz"):
+    for resource in ("Main.qml", "Panel.js", "logo.svg", "almanac.gz", "moon.gz"):
         if not (UI / resource).is_file():
             raise SystemExit(f"缺少界面资源 {resource}")
     flags = ["--exclude-module", "serial.tools.list_ports_osx"]
@@ -206,7 +206,20 @@ Description: 电脑桌面伴侣
     return artifact
 
 
+def windows_docs(bundle: Path) -> None:
+    """将版本记录和平台许可一并装入当前用户的程序目录。"""
+    for name in ("CHANGELOG.md", "LICENSE"):
+        shutil.copyfile(ROOT / name, bundle / name)
+    notices = bundle / "notices"
+    for notice in (HERE / "licenses").glob("*.txt"):
+        shutil.copyfile(notice, notices / notice.name)
+    python_license = Path(sys.base_prefix) / "LICENSE.txt"
+    if python_license.is_file():
+        shutil.copyfile(python_license, notices / "Python-LICENSE.txt")
+
+
 def make_windows(bundle: Path, destination: Path, iscc: str | None) -> Path:
+    windows_docs(bundle)
     compiler = iscc or shutil.which("ISCC.exe")
     if not compiler:
         for base in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
@@ -219,10 +232,12 @@ def make_windows(bundle: Path, destination: Path, iscc: str | None) -> Path:
                 break
     if not compiler:
         raise SystemExit("找不到 Inno Setup 6，请用 --iscc 指定 ISCC.exe。")
+    release = re.sub(r"rc(\d+)$", r"-rc.\1", VERSION)
     subprocess.run(
         [
             compiler,
             f"/DVersion={VERSION}",
+            f"/DRelease={release}",
             f"/DBundle={bundle}",
             f"/DDestination={destination}",
             f"/DIconPath={bundle.parent.parent / 'logo.ico'}",
@@ -230,7 +245,7 @@ def make_windows(bundle: Path, destination: Path, iscc: str | None) -> Path:
         ],
         check=True,
     )
-    return destination / f"{NAME}-{VERSION}-windows-x64-setup.exe"
+    return destination / f"{NAME}-{release}-windows-x64-setup.exe"
 
 
 def main() -> None:
