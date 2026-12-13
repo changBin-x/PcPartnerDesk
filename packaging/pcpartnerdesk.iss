@@ -1,4 +1,4 @@
-﻿; 当前用户安装。沿用 1.x 升级身份和启动路径，不删除旧设置或其他软件。
+﻿; 当前用户安装。仅管理 PcPartnerDesk，不修改其他客户端配置。
 #define NameZh "电脑桌面伴侣"
 #define Exe "pcpartnerdesk.exe"
 

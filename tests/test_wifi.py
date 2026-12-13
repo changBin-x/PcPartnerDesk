@@ -88,7 +88,7 @@ def test_scan_and_serial_guard(monkeypatch):
             wifi.provision(dict(BASE, method="usb", port=port))
 
 
-@pytest.mark.parametrize("cmdset", [None, False, 0, 1, 2, 3])
+@pytest.mark.parametrize("cmdset", [None, False, 0, 1, 2, 3, 4])
 def test_serial_checks_info(monkeypatch, cmdset):
     _ports(monkeypatch)
     serial = MagicMock()
@@ -97,7 +97,7 @@ def test_serial_checks_info(monkeypatch, cmdset):
     conn.read_until.side_effect = [b"other\n", b"@PRV:" + info + b"\n", b"@PRV:" + ACK + b"\n"]
     monkeypatch.setattr(wifi.serial, "Serial", serial)
     req = dict(BASE, method="usb", port="COM8")
-    if cmdset:
+    if cmdset in (3, 4):
         assert "试连" in wifi.provision(req)
         assert json.loads(conn.write.call_args.args[0]) == dict(
             prv="set_wifi", **wifi.credentials(BASE)

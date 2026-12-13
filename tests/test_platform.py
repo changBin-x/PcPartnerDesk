@@ -1,9 +1,8 @@
-"""主机采集、旧协议和本地配置的边界。"""
+"""主机采集、设备协议和本地配置的边界。"""
 
 import datetime as dt
 import json
 import os
-from pathlib import Path
 
 import pytest
 
@@ -62,29 +61,53 @@ def test_windows_counters():
 
 
 @pytest.mark.parametrize("load", [0, 100, None])
-def test_compatibility(monkeypatch, load):
+def test_device_packets(load):
     reading = metrics.Sampler().collect({})
     reading.update(
         gpu={"name": "测试显卡", "load": load, "temp": 0, "used": 65, "total": 1024},
         rx=1024000,
         tx=0,
     )
-    legacy = metrics.et_metrics(reading)
-    assert legacy["net_rx_kbps"] == 1000
-    assert legacy["gpu_pct"] == (-1 if load is None else load)
+    payload = metrics.et_metrics(reading)
+    assert payload["net_rx_kbps"] == 1000
+    assert payload["gpu_pct"] == (-1 if load is None else load)
     packet = metrics.pico_packet(reading)
     assert json.loads(packet)["rx"] == 1.024
-    root = Path(os.getenv("PCPARTNER_PROJECTS", Path.home() / "Projects"))
-    if (root / "PcPartnerWithRpiPicoW/pc_metrics/protocol.py").exists():
-        monkeypatch.syspath_prepend(str(root / "PcPartnerWithRpiPicoW"))
-        from pc_metrics.protocol import decode_packet
-
-        assert decode_packet(packet)["gpu"] == load
-    if (root / "UsefulPanel/agent/usefulpanel_agent/schema.py").exists():
-        monkeypatch.syspath_prepend(str(root / "UsefulPanel/agent"))
-        from usefulpanel_agent.schema import validate_metrics
-
-        assert validate_metrics(legacy)
+    assert set(payload) == {
+        "host",
+        "os",
+        "cpu_model",
+        "gpu_model",
+        "cpu_pct",
+        "cpu_temp_c",
+        "gpu_pct",
+        "gpu_temp_c",
+        "gpu_vram_used_mb",
+        "gpu_vram_total_mb",
+        "ram_used_mb",
+        "ram_total_mb",
+        "disk_pct",
+        "net_rx_kbps",
+        "net_tx_kbps",
+        "uptime_sec",
+    }
+    data = json.loads(packet)
+    assert len(packet) <= 512 and data["v"] == 3 and data["gpu"] == load
+    assert set(data) == {
+        "v",
+        "seq",
+        "ts",
+        "cpu",
+        "gpu",
+        "ram",
+        "rx",
+        "tx",
+        "gpu_mem_used",
+        "gpu_mem_total",
+        "cpu_label",
+        "gpu_label",
+        "ram_label",
+    }
 
 
 def test_leap_year_and_holidays():
@@ -96,14 +119,21 @@ def test_leap_year_and_holidays():
     assert almanac.view(dt.date(2036, 1, 1))["available"] is False
 
 
-def test_migration(tmp_path, monkeypatch):
+def test_old_client_settings_ignored(tmp_path, monkeypatch):
     monkeypatch.setenv("APPDATA", str(tmp_path))
     old = tmp_path / "PcPartner" / "settings.json"
     old.parent.mkdir()
     old.write_text('{"pause":true,"autostart":true,"nic":"eth0","theme":0,"devices":{"old":1}}')
     root = tmp_path / "PcPartnerDesk"
     config = Config(root)
-    assert config.data["nic"] == "eth0" and config.data["paused"] and config.data["autostart"]
+    assert config.data["nic"] == ""
+    assert not config.data["paused"] and not config.data["autostart"]
+    assert "imported" not in config.data
+    config.data.update(legacy=True, imported=True, startup_migrated=True, nic="wlan0")
+    config.save()
+    reloaded = Config(root)
+    assert reloaded.data["nic"] == "wlan0"
+    assert not {"legacy", "imported", "startup_migrated"} & reloaded.data.keys()
     assert config.data["devices"] == {} and "theme" not in config.data
     assert "devices" not in config.public()
     assert Config(root).data["host"] == config.data["host"] and old.exists()

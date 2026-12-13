@@ -42,34 +42,13 @@ class Config:
             "autostart": False,
             "background": True,
             "paused": False,
-            "legacy": False,
             "devices": {},
         }
         if self.path.exists():
-            self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
+            saved = json.loads(self.path.read_text(encoding="utf-8"))
+            self.data.update((k, saved[k]) for k in self.data if k in saved)
         else:
-            self._import_previous()
             self.save()
-
-    def _import_previous(self):
-        """首次启动只读取旧版偏好，原配置及设备凭据保持原样。"""
-        base = self.root.parent
-        if os.name == "nt" and os.getenv("APPDATA"):
-            base = Path(os.environ["APPDATA"])
-        old = base / "PcPartner/settings.json"
-        try:
-            raw = old.read_bytes()
-            cfg = json.loads(raw)
-        except (OSError, ValueError):
-            return
-        if not isinstance(cfg, dict):
-            return
-        if isinstance(cfg.get("nic"), str) and cfg["nic"] != "auto":
-            self.data["nic"] = cfg["nic"]
-        for target, key in (("paused", "pause"), ("autostart", "autostart")):
-            if isinstance(cfg.get(key), bool):
-                self.data[target] = cfg[key]
-        self.data["imported"] = True
 
     def save(self):
         private_json(self.path, self.data)

@@ -61,7 +61,7 @@ ApplicationWindow {
     property var pages: ["监控台","我的设备","屏幕主题","网络配网","主机管理","诊断","设置","主题对比"]
     property var glyph: ["desk","devices","themes","wifi","hosts","diag","settings","compare"]
     property string selectionTitle: chosen ? (node.name||node.model||"等待重连")+"  ·  "+(node.model||"") : (pico?"Pico W":"ET700")+"  ·  本地预览"
-    property string connState: !node.id?"未选择设备":!node.online?"已离线":node.legacy?"旧版兼容":!node.paired?"待配对":"在线"
+    property string connState: !node.id?"未选择设备":!node.online?"已离线":!node.paired?"待配对":"在线"
     function has(cap) { return editable && (node.caps||[]).includes(cap) }
     function showNote(message,failed) {
         note=message; bad=!!failed; hideNote.restart()
@@ -400,7 +400,7 @@ ApplicationWindow {
                             Image {source:Panel.icon("devices",accent);Layout.preferredWidth:24;Layout.preferredHeight:24}
                             ColumnLayout {
                                 Word {text:(n.name||n.model)+"   ·   "+(n.ip||"等待地址");font.weight:Font.Medium}
-                                Hint {text:n.model+"    "+(n.kind==="et"?"指纹 "+n.id.slice(0,8):n.id)+"   ·   "+(!n.online?"离线":n.paired?"已配对":n.legacy?"旧版固件":"待配对")}
+                                Hint {text:n.model+"    "+(n.kind==="et"?"指纹 "+n.id.slice(0,8):n.id)+"   ·   "+(!n.online?"离线":n.paired?"已配对":"待配对")}
                             }
                             Btn {active:chosen===n.id;text:active?"已选择":"选择";enabled:!busy;onClicked:select(n.id,n.kind==="pico")}
                         }
@@ -409,12 +409,11 @@ ApplicationWindow {
                 Card {
                     visible:page===1&&!!chosen
                     Heading {text:selectionTitle}
-                    Hint {text:node.legacy?"旧固件只提供兼容监控与配网，升级固件后可配对管理。":
-                        editable?"配置版本 "+node.revision+"   ·   "+(node.caps||[]).map(c=>({"theme":"主题","hosts":"主机","name":"名称","revoke":"撤销授权","shot":"单帧","wifi":"换网","brightness":"亮度"})[c]||c).join(" / "):
+                    Hint {text:editable?"配置版本 "+node.revision+"   ·   "+(node.caps||[]).map(c=>({"theme":"主题","hosts":"主机","name":"名称","revoke":"撤销授权","shot":"单帧","wifi":"换网","brightness":"亮度"})[c]||c).join(" / "):
                         !node.online?"等待同一设备上线。IP 更换后会重新核验设备身份。":
                         pico?"点击「请求配对」，再输入 Pico W 显示的六位临时码。":"长按 ET700「返回」1.5 秒，核对屏幕指纹 "+(chosen||"").slice(0,8)+" 后输入六位临时码。"}
                     RowLayout {
-                        visible:!!node.online&&!node.paired&&!node.legacy
+                        visible:!!node.online&&!node.paired
                         Btn {visible:pico;text:"请求配对";enabled:!busy;onClicked:send("begin")}
                         Field {id:pin;placeholderText:"六位临时码";echoMode:TextInput.Password;validator:RegularExpressionValidator{regularExpression:/[0-9]{0,6}/} Layout.preferredWidth:176}
                         Btn {primary:true;text:"确认配对";enabled:pin.text.length===6&&!busy;onClicked:{send("pair",{code:pin.text});pin.clear()}}
@@ -576,20 +575,19 @@ ApplicationWindow {
                     Detail {label:"主机 ID";value:prefs.host||"—"}
                     Detail {label:"在线设备";value:String(devices.filter(n=>n.online).length)}
                     Detail {label:"服务告警";value:(dataSet.issues||[]).join(" / ")||"暂无"}
-                    Hint {text:"ET700 使用 UDP 38700 发现主机，TCP 38701 读取指标。Pico W 使用 UDP 8765。旧服务占用端口时，请先在原客户端退出。"}
+                    Hint {text:"ET700 使用 UDP 38700 发现主机，TCP 38701 读取指标。Pico W 使用 UDP 8765。请在可信局域网使用。"}
                     Btn {text:"重新发现";onClicked:send("scan")}
                 }
                 Card {
                     visible:page===6
                     Heading {text:"应用设置"}
-                    Hint {visible:!!prefs.imported;text:"已读入旧版网卡、暂停和登录自启偏好，原配置仍保留。请逐台重新配对设备。"}
                     RowLayout {
                         Word {text:"窗口外观"} Gap{}
                         Pick {model:["跟随系统","浅色","深色"];currentIndex:["system","light","dark"].indexOf(prefs.appearance);onActivated:i=>save({appearance:["system","light","dark"][i]})}
                     }
                     Rule {}
                     Repeater {
-                        model:[["autostart","登录后自动启动","登录时只启动后台和托盘。"],["background","关闭窗口后继续采集","关闭窗口释放界面进程。可从托盘再次打开。"],["paused","暂停指标发送","仍可发现和管理设备。"],["legacy","兼容旧版监控","允许局域网内未配对的旧设备读取主机指标。仅在可信网络使用。"]]
+                        model:[["autostart","登录后自动启动","登录时只启动后台和托盘。"],["background","关闭窗口后继续采集","关闭窗口释放界面进程。可从托盘再次打开。"],["paused","暂停指标发送","仍可发现和管理设备。"]]
                         RowLayout {
                             Layout.fillWidth:true
                             ColumnLayout {

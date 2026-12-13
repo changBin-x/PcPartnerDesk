@@ -149,11 +149,11 @@ def _usb(port: str, params: dict):
             not isinstance(info, dict)
             or info.get("prv") != "info"
             or type(info.get("cmdset")) is not int
-            or info["cmdset"] < 1
+            or info["cmdset"] < 3
             or not isinstance(info.get("fw"), str)
             or not info["fw"]
         ):
-            raise ValueError("无法确认 Pico W 固件能力，未写入网络")
+            raise ValueError("需要支持指令集 3 或更高版本的 Pico W 固件，未写入网络")
         _ack(_serial_command(link, {"prv": "set_wifi", **params}))
 
 

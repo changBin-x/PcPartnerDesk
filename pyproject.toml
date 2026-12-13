@@ -16,9 +16,6 @@ test = ["pytest>=8"]
 [project.scripts]
 pcpartnerdesk = "pcpartnerdesk.__main__:main"
 
-[project.gui-scripts]
-PcPartner = "pcpartnerdesk.__main__:main"
-
 [tool.setuptools]
 packages = ["pcpartnerdesk"]
 

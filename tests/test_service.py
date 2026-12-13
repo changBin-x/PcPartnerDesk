@@ -27,13 +27,14 @@ def test_discovery():
         b'{"hb":1,"th":2,"cmdset":3}',
     ):
         assert fleet.candidate(item, ip) is None
-    assert fleet.candidate(b'{"hb":1,"th":0}', ip)["theme"] == "E"
-    assert (
-        fleet.candidate(b'{"hb":1,"th":4,"device":"PICO-0011223344556677","cmdset":3}', ip)[
-            "legacy"
-        ]
-        is False
-    )
+    for old in (
+        b'{"hb":1,"th":0}',
+        b'{"hb":1,"th":0,"device":"PICO-0011223344556677","cmdset":2}',
+    ):
+        assert fleet.candidate(old, ip) is None
+    for value, theme in enumerate("EABCD"):
+        frame = {"hb": 1, "th": value, "device": "PICO-0011223344556677", "cmdset": 3}
+        assert fleet.candidate(json.dumps(frame).encode(), ip)["theme"] == theme
 
 
 def test_session(tmp_path, monkeypatch):
@@ -129,7 +130,15 @@ def test_ipc_network(tmp_path, monkeypatch):
         with pytest.raises(urllib.error.HTTPError) as rejected:
             get(url, timeout=3)
         assert rejected.value.code == 403
-        assert request("prefs", values={"legacy": True})["ok"]
+        assert not request("prefs", values={"legacy": True})["ok"]
+        key = secrets.token_hex(32)
+        node = {"id": key, "kind": "et", "ip": "127.0.0.1", "model": "ET700"}
+        service.fleet.notice(node)
+        assert not service.net.allow(node["ip"])
+        service.fleet._accept(
+            node, {"theme": "A", "revision": 1, "caps": []}, secrets.token_hex(32)
+        )
+        assert not service.net.allow("127.0.0.2")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.settimeout(2)
             sock.sendto(b"USEFULPANEL_DISCOVER_V1", service.net.discovery.getsockname())
